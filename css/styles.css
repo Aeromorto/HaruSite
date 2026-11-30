@@ -817,7 +817,7 @@ html[data-theme="kraft"] .hero__logo--kraft {
   position: relative;
   display: block;
   overflow: hidden;
-  background: var(--cream);
+  background: var(--ivory);
   height: 0;
   padding-bottom: 100%;
   aspect-ratio: 1;

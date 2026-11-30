@@ -595,7 +595,7 @@ body.is-essay .page-head__lead {
   position: relative;
   margin: 0;
   overflow: hidden;
-  background: var(--cream);
+  background: var(--ivory);
   aspect-ratio: 1;
   border-radius: 0.95rem;
   cursor: zoom-in;
@@ -637,7 +637,7 @@ body.is-essay .page-head__lead {
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--cream);
+  background: var(--ivory);
   border-radius: 0.7rem;
   overflow: hidden;
   opacity: 0.58;
@@ -925,7 +925,7 @@ body.is-essay .page-head__lead {
   height: 7.35rem;
   border-radius: 0.9rem;
   overflow: hidden;
-  background: var(--cream);
+  background: var(--ivory);
 }
 
 .also__photo img {
