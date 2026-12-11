@@ -9,12 +9,12 @@ export default function HeaderNavButtons() {
   return (
     <>
       <li>
-        <Link href={"/#store"} className="p-2">
+        <Link href={"/#loja"} className="p-2">
           {t("nav.shop")}
         </Link>
       </li>
       <li>
-        <Link href={"/#brand"} className="p-2">
+        <Link href={"/#marca"} className="p-2">
           {t("nav.brand")}
         </Link>
       </li>
@@ -29,7 +29,7 @@ export default function HeaderNavButtons() {
         </Link>
       </li>
       <li>
-        <Link href={"/#contact"} className="p-2">
+        <Link href={"/#contato"} className="p-2">
           {t("nav.contact")}
         </Link>
       </li>

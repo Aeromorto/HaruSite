@@ -2,7 +2,7 @@ import { prisma } from "@/app/_lib/db";
 
 export const dynamic = "force-dynamic";
 
-const OPEN = new Set(["approved", "authorized", "pending", "in_process", "in_mediation"]);
+const BOUGHT = new Set(["approved", "authorized"]);
 
 interface CartLine {
   id?: string;
@@ -23,7 +23,9 @@ export default async function AnalyticsPage() {
     }),
   ]);
 
-  const bought = new Set(orders.filter((order) => OPEN.has(order.paymentStatus)).map((order) => order.sessionId));
+  const bought = new Set(
+    orders.filter((order) => order.sessionId && BOUGHT.has(order.paymentStatus)).map((order) => order.sessionId),
+  );
   const emailOf = new Map<string, string>();
   const phoneOf = new Map<string, string>();
   for (const row of [...contacts].reverse()) {
@@ -60,7 +62,7 @@ export default async function AnalyticsPage() {
   return (
     <>
       <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Cestas e visitas</h1>
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="admin-cards">
         <article className="border border-black/10 p-4">
           <p className="text-sm">Sessões no site</p>
           <p className="text-3xl">{visits.length}</p>

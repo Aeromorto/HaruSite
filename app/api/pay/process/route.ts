@@ -49,27 +49,22 @@ export async function POST(request: Request) {
     );
     const paymentId = payment.id != null ? String(payment.id) : "";
     const payer = body.payer && typeof body.payer === "object" ? (body.payer as { email?: string }) : {};
-    try {
-      await prisma.order.create({
-        data: {
-          reference,
-          paymentId: paymentId || null,
-          email: String(payer.email || data.email || "").toLowerCase(),
-          whatsapp: address.whatsapp,
-          name: address.name,
-          addressJson: JSON.stringify(address),
-          itemsJson: JSON.stringify(order.lines),
-          totalCents: order.total_cents,
-          paymentStatus: String(payment.status || "pending"),
-          statusDetail: String(payment.status_detail || ""),
-          live: state.live,
-          sessionId: String(data.sessionId || "").slice(0, 80),
-          coupon: order.coupon?.code || "",
-        },
-      });
-    } catch {
-      /* o pagamento já existe no Mercado Pago; o painel pode reconciliar pelo webhook */
-    }
+    const saved = {
+      reference,
+      paymentId: paymentId || null,
+      email: String(payer.email || data.email || "").toLowerCase(),
+      whatsapp: address.whatsapp,
+      name: address.name,
+      addressJson: JSON.stringify(address),
+      itemsJson: JSON.stringify(order.lines),
+      totalCents: order.total_cents,
+      paymentStatus: String(payment.status || "pending"),
+      statusDetail: String(payment.status_detail || ""),
+      live: state.live,
+      sessionId: String(data.sessionId || "").slice(0, 80),
+      coupon: order.coupon?.code || "",
+    };
+    await prisma.order.create({ data: saved }).catch(() => prisma.order.create({ data: saved }).catch(() => undefined));
     return NextResponse.json({
       ok: true,
       id: payment.id ?? null,

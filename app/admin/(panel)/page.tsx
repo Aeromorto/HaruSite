@@ -21,7 +21,7 @@ export default async function AdminHome() {
   return (
     <>
       <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Resumo</h1>
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="admin-cards">
         <article className="border border-black/10 p-4">
           <p className="text-sm">Pedidos</p>
           <p className="text-3xl">{orders.length}</p>
@@ -35,7 +35,7 @@ export default async function AdminHome() {
           <p className="text-3xl">{visits.length}</p>
         </article>
       </section>
-      <section className="grid gap-8 md:grid-cols-2">
+      <section className="admin-split">
         <div>
           <h2 className="mb-3 text-lg">Por pagamento</h2>
           <ul className="flex flex-col gap-2 text-sm">

@@ -70,7 +70,7 @@ export default function CartDrawer({
           ) : items.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
               <p className="font-[Cormorant_Garamond_Variable] text-4xl">{t("cart.empty")}</p>
-              <a href="/#store" className="text-sm underline underline-offset-4">
+              <a href="/#loja" className="text-sm underline underline-offset-4">
                 {t("cart.shop")}
               </a>
             </div>

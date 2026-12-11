@@ -39,7 +39,7 @@ export default function Shipping({ weight }: { weight: number }) {
   const [rates, setRates] = useState<Rate[] | null>(null);
   const [note, setNote] = useState("");
 
-  const factor = weight === 2 ? 1.15 : weight === 3 ? 1.4 : 1;
+  const factor = weight === 2 ? 1.15 : weight === 4 ? 1.28 : weight === 3 ? 1.4 : 1;
 
   async function lookup(digits: string) {
     try {

@@ -117,7 +117,12 @@ html.nav-hero-hide .hero-track ~ .nav {
 }
 
 .product__frame .product__photo.is-on {
+  z-index: 2;
   transition: transform 0.7s var(--ease);
+}
+
+.product__frame .product__photo.is-leaving {
+  z-index: 1;
 }
 
 .product__frame[data-sliding="true"][data-dir="forward"] .product__photo.is-on {
@@ -125,7 +130,7 @@ html.nav-hero-hide .hero-track ~ .nav {
 }
 
 .product__frame[data-sliding="true"][data-dir="forward"] .product__photo.is-leaving {
-  animation: haru-slide-to-left 0.55s var(--ease);
+  animation: haru-slide-to-left 0.55s var(--ease) forwards;
 }
 
 .product__frame[data-sliding="true"][data-dir="back"] .product__photo.is-on {
@@ -133,7 +138,7 @@ html.nav-hero-hide .hero-track ~ .nav {
 }
 
 .product__frame[data-sliding="true"][data-dir="back"] .product__photo.is-leaving {
-  animation: haru-slide-to-right 0.55s var(--ease);
+  animation: haru-slide-to-right 0.55s var(--ease) forwards;
 }
 
 @keyframes haru-slide-from-right {
@@ -253,6 +258,12 @@ html.nav-hero-hide .hero-track ~ .nav {
 .admin-split {
   display: grid;
   gap: 2rem;
+}
+
+.admin-split li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 @media (min-width: 768px) {

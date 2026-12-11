@@ -101,7 +101,9 @@ export function useI18n() {
   return useContext(I18nContext);
 }
 
-/** Formata centavos/reais no padrão do site original (`R$ 48`). */
+/** Preço cheio como na V6 (`R$ 48`). Centavos só quando o valor não é inteiro (`R$ 194,40`). */
 export function money(value: number) {
-  return `R$ ${value}`;
+  const rounded = Math.round(value * 100) / 100;
+  if (Number.isInteger(rounded)) return `R$ ${rounded}`;
+  return rounded.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

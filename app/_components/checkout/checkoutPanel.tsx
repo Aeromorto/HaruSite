@@ -316,6 +316,8 @@ export default function CheckoutPanel({
     return () => {
       gone = true;
       window.clearInterval(timer);
+      brick.current?.unmount();
+      brick.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingId, step]);

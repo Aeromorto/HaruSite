@@ -32,5 +32,5 @@ export default async function ProductPageRoute({
   const { slug } = await params;
   const product = getProduct(slug);
   if (!product) notFound();
-  return <ProductPage product={product} collection={PRODUCTS} />;
+  return <ProductPage key={product.slug} product={product} collection={PRODUCTS} />;
 }

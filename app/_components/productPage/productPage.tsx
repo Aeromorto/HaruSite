@@ -33,6 +33,15 @@ export default function ProductPage({
     track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
   }, [product.id, product.slug]);
 
+  useEffect(() => {
+    if (!sliding) return;
+    const timer = window.setTimeout(() => {
+      setLeaving(null);
+      setSliding(false);
+    }, 560);
+    return () => window.clearTimeout(timer);
+  }, [sliding, active]);
+
   function show(index: number, direction?: "forward" | "back") {
     if (index === active || product.gallery.length < 2) return;
     setDir(direction ?? (index > active ? "forward" : "back"));

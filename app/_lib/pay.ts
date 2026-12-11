@@ -3,6 +3,8 @@
  * Chaves do Mercado Pago só entram por variável de ambiente.
  */
 
+import { createHmac, timingSafeEqual } from "crypto";
+
 export class PayError extends Error {
   code: string;
   status: number;
@@ -161,8 +163,34 @@ export function addressReady(address: Address) {
       address.street &&
       address.number &&
       address.city &&
-      address.uf.length === 2,
+      address.uf.length === 2 &&
+      address.whatsapp.replace(/\D/g, "").length >= 10,
   );
+}
+
+/** Com `MP_WEBHOOK_SECRET`, exige o HMAC do Mercado Pago. Sem o segredo, o aviso segue e o status é lido na API. */
+export function webhookTrusted(request: Request) {
+  const secret = (process.env.MP_WEBHOOK_SECRET || "").trim();
+  if (!secret) return true;
+  const url = new URL(request.url);
+  const dataId = (url.searchParams.get("data.id") || url.searchParams.get("id") || "").toLowerCase();
+  const requestId = request.headers.get("x-request-id") || "";
+  const signature = request.headers.get("x-signature") || "";
+  const parts = new Map(
+    signature.split(",").map((part) => {
+      const index = part.indexOf("=");
+      return [part.slice(0, index).trim(), part.slice(index + 1).trim()] as const;
+    }),
+  );
+  const ts = parts.get("ts") || "";
+  const v1 = parts.get("v1") || "";
+  if (!dataId || !ts || !v1) return false;
+  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const expected = createHmac("sha256", secret).update(manifest).digest("hex");
+  const a = Buffer.from(v1);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 function payerFrom(form: Record<string, unknown>, email: string, address: Address) {

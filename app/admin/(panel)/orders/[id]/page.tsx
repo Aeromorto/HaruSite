@@ -43,7 +43,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         {order.statusDetail ? ` · ${order.statusDetail}` : ""}
         {order.live ? " · produção" : " · teste"}
       </p>
-      <section className="grid gap-6 md:grid-cols-2">
+      <section className="admin-split">
         <div className="flex flex-col gap-1 text-sm">
           <h2 className="text-lg">Cliente</h2>
           <p>{address.name || order.name}</p>

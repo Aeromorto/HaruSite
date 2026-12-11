@@ -19,12 +19,12 @@ export default async function OrdersPage({
   return (
     <>
       <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Pedidos</h1>
-      <nav className="flex flex-wrap gap-3 text-sm">
+      <nav className="admin-filters">
         {PAYMENT_FILTERS.map((value) => (
           <Link
             key={value || "all"}
             href={value ? `/admin/orders?status=${value}` : "/admin/orders"}
-            className={value === current ? "underline" : ""}
+            aria-current={value === current ? "page" : undefined}
           >
             {value ? PAYMENT_LABEL[value] || value : "Todos"}
           </Link>
