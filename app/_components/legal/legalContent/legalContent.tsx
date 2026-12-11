@@ -1,36 +1,27 @@
 "use client";
 
-import LegalNotes from "../legalNotes/legalNotes";
-import LegalTitle from "../legalTitle/legalTitle";
 import { useI18n } from "@/app/_lib/i18n";
 
-const SECTIONS = [
-  ["h2a", "p1"],
-  ["h2b", "p2"],
-  ["h2c", "p3"],
-  ["h2d", "p4"],
-  ["h2e", "p5"],
-] as const;
+const SECTIONS = ["a", "b", "c", "d", "e"] as const;
 
-/** Conteúdo das páginas legais (Privacidade e Termos) da V6.0. */
 export default function LegalContent({ kind }: { kind: "privacy" | "terms" }) {
   const { t } = useI18n();
 
   return (
-    <main id="main" tabIndex={-1}>
-      <section className="flex flex-col gap-10 text-text p-10 max-w-xl">
-        <LegalTitle subtitle={t(`${kind}.kicker`)} title={t(`${kind}.h1`)} />
-        <p className="font-light">{t(`${kind}.lead`)}</p>
-        <div className="flex flex-col gap-10">
-          {SECTIONS.map(([head, body]) => (
-            <LegalNotes
-              key={head}
-              title={t(`${kind}.${head}`)}
-              description={t(`${kind}.${body}`)}
-            />
-          ))}
-        </div>
-      </section>
+    <main id="conteudo" tabIndex={-1}>
+      <header className="page-head">
+        <p className="kicker reveal">{t(`${kind}.kicker`)}</p>
+        <h1 className="page-head__title reveal">{t(`${kind}.h1`)}</h1>
+        <p className="page-head__lead reveal">{t(`${kind}.lead`)}</p>
+      </header>
+      <article className="legal-doc">
+        {SECTIONS.map((section, index) => (
+          <div key={section}>
+            <h2>{t(`${kind}.h2${section}`)}</h2>
+            <p>{t(`${kind}.p${index + 1}`)}</p>
+          </div>
+        ))}
+      </article>
     </main>
   );
 }

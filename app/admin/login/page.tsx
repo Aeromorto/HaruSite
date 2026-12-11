@@ -22,13 +22,13 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 bg-ivory px-6 text-text">
+    <main className="admin-login">
       <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Admin HARU</h1>
       <form className="flex flex-col gap-3" onSubmit={submit}>
         <label className="flex flex-col gap-1 text-sm">
           Senha
           <input
-            className="input input-bordered bg-white"
+            className=""
             type="password"
             autoComplete="current-password"
             value={password}
@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
           />
         </label>
         {error && <p className="text-sm">{error}</p>}
-        <button className="btn bg-olive-deep text-white" type="submit">
+        <button type="submit">
           Entrar
         </button>
       </form>

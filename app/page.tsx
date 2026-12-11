@@ -9,7 +9,7 @@ export default function Home() {
     <>
       <Hero />
       <Header />
-      <main id="main" tabIndex={-1}>
+      <main id="conteudo" tabIndex={-1}>
         <ProductsGallery />
         <HomeContent />
       </main>

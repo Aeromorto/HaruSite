@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   if (!(await isAdmin())) redirect("/admin/login");
   return (
-    <div className="min-h-screen bg-ivory text-text">
+    <div className="admin-root">
       <AdminNav />
       <main className="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8">{children}</main>
     </div>

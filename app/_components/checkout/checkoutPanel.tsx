@@ -322,126 +322,106 @@ export default function CheckoutPanel({
 
   if (step === "done") {
     return (
-      <div className="flex flex-col gap-4">
-        <p className="font-light">{note || t("check.done")}</p>
-        <button type="button" className="btn btn-outline" onClick={onBack}>
+      <form onSubmit={(event) => event.preventDefault()} noValidate>
+        <fieldset className="check-step">
+          <p className="check-step__title">{t("check.saved")}</p>
+          <p className="product__block-lead">{note || t("check.done")}</p>
+        </fieldset>
+        <button type="button" className="cart-back" onClick={onBack}>
           {t("check.back")}
         </button>
-      </div>
+      </form>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <p className="font-light">{t("check.lead")}</p>
-      {note && <p className="text-xs">{note}</p>}
+    <form onSubmit={(event) => event.preventDefault()} noValidate>
+      <p className="cart-check-lead">{t("check.lead")}</p>
+      <p className="ship__note" hidden={!note}>
+        {note}
+      </p>
 
       {step === "contact" && (
-        <>
-          <label className="flex flex-col gap-1">
-            {t("check.email")}
-            <input
-              className="input input-bordered bg-white"
-              type="email"
-              autoComplete="email"
-              placeholder={t("check.emailPh")}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            {t("check.whatsapp")}
-            <input
-              className="input input-bordered bg-white"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder={t("check.whatsappPh")}
-              value={whatsapp}
-              onChange={(event) => setWhatsapp(event.target.value)}
-            />
-          </label>
-          <button type="button" className="btn bg-olive-deep text-white" onClick={continueContact}>
+        <fieldset className="check-step">
+          <label htmlFor="checkEmail">{t("check.email")}</label>
+          <input
+            id="checkEmail"
+            type="email"
+            autoComplete="email"
+            placeholder={t("check.emailPh")}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <label htmlFor="checkWhatsapp">{t("check.whatsapp")}</label>
+          <input
+            id="checkWhatsapp"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder={t("check.whatsappPh")}
+            value={whatsapp}
+            onChange={(event) => setWhatsapp(event.target.value)}
+          />
+          <button type="button" className="product__cta" onClick={continueContact}>
             {t("check.continue")}
           </button>
-        </>
+        </fieldset>
       )}
 
       {step === "address" && (
-        <>
-          <label className="flex flex-col gap-1">
-            {t("check.name")}
-            <input className="input input-bordered bg-white" value={address.name} onChange={(e) => setField("name", e.target.value)} />
-          </label>
-          <div className="flex items-end gap-2">
-            <label className="flex flex-1 flex-col gap-1">
-              {t("product.cep")}
-              <input className="input input-bordered bg-white" inputMode="numeric" value={address.cep} onChange={(e) => setField("cep", e.target.value)} />
-            </label>
-            <button type="button" className="btn btn-outline" disabled={busy} onClick={lookupCep}>
-              {t("check.cepGo")}
+        <fieldset className="check-step">
+          <p className="check-step__title">{t("check.address")}</p>
+          <label htmlFor="checkName">{t("check.name")}</label>
+          <input id="checkName" value={address.name} placeholder={t("check.namePh")} onChange={(e) => setField("name", e.target.value)} />
+          <label htmlFor="checkCep">{t("product.cep")}</label>
+          <div className="ship__row">
+            <input id="checkCep" inputMode="numeric" value={address.cep} placeholder={t("product.cepPh")} onChange={(e) => setField("cep", e.target.value)} />
+            <button type="button" disabled={busy} onClick={lookupCep}>
+              {t("product.cepGo")}
             </button>
           </div>
-          <label className="flex flex-col gap-1">
-            {t("check.street")}
-            <input className="input input-bordered bg-white" value={address.street} onChange={(e) => setField("street", e.target.value)} />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1">
-              {t("check.number")}
-              <input className="input input-bordered bg-white" value={address.number} onChange={(e) => setField("number", e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1">
-              {t("check.complement")}
-              <input className="input input-bordered bg-white" value={address.complement} onChange={(e) => setField("complement", e.target.value)} />
-            </label>
-          </div>
-          <label className="flex flex-col gap-1">
-            {t("check.district")}
-            <input className="input input-bordered bg-white" value={address.district} onChange={(e) => setField("district", e.target.value)} />
-          </label>
-          <div className="grid grid-cols-[1fr_5rem] gap-2">
-            <label className="flex flex-col gap-1">
-              {t("check.city")}
-              <input className="input input-bordered bg-white" value={address.city} onChange={(e) => setField("city", e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1">
-              {t("check.uf")}
-              <input className="input input-bordered bg-white" maxLength={2} value={address.uf} onChange={(e) => setField("uf", e.target.value)} />
-            </label>
-          </div>
-          <button type="button" className="btn bg-olive-deep text-white" onClick={continueAddress}>
-            {t("check.pay")}
+          <label htmlFor="checkStreet">{t("check.street")}</label>
+          <input id="checkStreet" value={address.street} onChange={(e) => setField("street", e.target.value)} />
+          <label htmlFor="checkNumber">{t("check.number")}</label>
+          <input id="checkNumber" value={address.number} placeholder={t("check.numberPh")} onChange={(e) => setField("number", e.target.value)} />
+          <label htmlFor="checkComplement">{t("check.complement")}</label>
+          <input id="checkComplement" value={address.complement} placeholder={t("check.complementPh")} onChange={(e) => setField("complement", e.target.value)} />
+          <label htmlFor="checkDistrict">{t("check.district")}</label>
+          <input id="checkDistrict" value={address.district} onChange={(e) => setField("district", e.target.value)} />
+          <label htmlFor="checkCity">{t("check.city")}</label>
+          <input id="checkCity" value={address.city} onChange={(e) => setField("city", e.target.value)} />
+          <label htmlFor="checkUf">{t("check.uf")}</label>
+          <input id="checkUf" maxLength={2} value={address.uf} onChange={(e) => setField("uf", e.target.value)} />
+          <button type="button" className="product__cta" onClick={continueAddress}>
+            {t("check.continue")}
           </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setStep("contact")}>
-            {t("check.back")}
-          </button>
-        </>
+        </fieldset>
       )}
 
       {step === "pay" && (
-        <>
-          <div className="flex items-end gap-2">
-            <label className="flex flex-1 flex-col gap-1">
-              {t("check.coupon")}
-              <input className="input input-bordered bg-white" value={coupon} placeholder={t("check.couponPh")} onChange={(e) => setCoupon(e.target.value)} />
-            </label>
-            <button type="button" className="btn btn-outline w-auto" disabled={busy} onClick={applyCoupon}>
+        <fieldset className="check-step">
+          <p className="check-step__title">{t("check.pay")}</p>
+          <p className="product__block-lead">{t("check.payHint")}</p>
+          <label htmlFor="checkCoupon">{t("check.coupon")}</label>
+          <div className="ship__row">
+            <input id="checkCoupon" value={coupon} placeholder={t("check.couponPh")} onChange={(e) => setCoupon(e.target.value)} />
+            <button type="button" disabled={busy} onClick={applyCoupon}>
               {t("check.couponGo")}
             </button>
           </div>
           {total != null && (
-            <p className="flex justify-between">
-              <span>{t("check.total")}</span>
-              <span>{money(total)}</span>
-            </p>
+            <div className="check-totals">
+              <p className="check-totals__pay">
+                <span>{t("check.total")}</span> <strong>{money(total)}</strong>
+              </p>
+            </div>
           )}
-          <p className="text-xs font-light">{t("check.payHint")}</p>
           <div id="haru-pay-brick" />
-          <button type="button" className="btn btn-ghost" onClick={() => setStep("address")}>
-            {t("check.back")}
-          </button>
-        </>
+        </fieldset>
       )}
-    </div>
+
+      <button type="button" className="cart-back" onClick={onBack}>
+        {t("check.back")}
+      </button>
+    </form>
   );
 }

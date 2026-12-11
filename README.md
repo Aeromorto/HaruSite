@@ -1,8 +1,8 @@
-# HARU
+# HARU — V6.7
 
-Higiene feita de matéria, não de plástico — bambu e crina de cavalo.
+Higiene feita de matéria.
 
-Este branch (`migracao-nextjs-admin`) usa o aplicativo **Next.js** do Pedro como estrutura: App Router, **Tailwind CSS 4**, **daisyUI**, **Lenis** e **GSAP**. O conteúdo à venda segue a cópia local V6.2: escova de bambu (R$ 48), kit de duas (R$ 86) e kit da casa (R$ 168). O suporte de pedra saiu de venda; `/products/suporte` volta para a coleção.
+Esta tag (`v6.7`, branch `migracao-nextjs-admin`) é o aplicativo **Next.js** (App Router, **Lenis** e **GSAP**) com o visual e o comportamento da V6.2 estática. Tailwind e daisyUI não entram nesta versão. À venda: escova de bambu (R$ 48), Par (R$ 86) e Casa (R$ 168). O suporte de pedra saiu de venda; `/products/suporte` volta para a coleção.
 
 O site deixa de ser um export estático. O painel, os pedidos e o Mercado Pago precisam de um processo Node.
 

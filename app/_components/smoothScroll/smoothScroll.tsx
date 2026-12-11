@@ -2,7 +2,7 @@
 
 import Lenis from "lenis";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 /** Compensa a altura do cabeçalho fixo ao rolar até uma âncora. */
 const HEADER_OFFSET = -72;
@@ -16,14 +16,38 @@ function resolveAnchor(hash: string): HTMLElement | null {
   }
 }
 
-function scrollToHash(lenis: Lenis | null, hash: string) {
+/** Rolagem em que a seção fica sob o menu e a floresta já saiu por inteiro. */
+function anchorScroll(target: HTMLElement) {
+  const margin = Number.parseFloat(getComputedStyle(target).scrollMarginTop);
+  const fromTop = target.getBoundingClientRect().top + window.scrollY;
+  let y = fromTop - (Number.isFinite(margin) ? margin : -HEADER_OFFSET);
+  const track = document.querySelector(".hero-track");
+  if (track) {
+    const end = track.getBoundingClientRect().bottom + window.scrollY;
+    // Um pixel a mais: a borda da floresta ainda conta como visível e esconde o menu.
+    if (y < end + 2) y = end + 2;
+  }
+  return Math.max(0, y);
+}
+
+function scrollToHash(lenis: Lenis | null, hash: string, immediate = false) {
   const target = resolveAnchor(hash);
   if (!target) return;
   if (lenis) {
-    lenis.scrollTo(target, { offset: HEADER_OFFSET });
+    // A altura antiga (a página de onde se saiu) cortava o destino no limite.
+    lenis.resize();
+    lenis.scrollTo(anchorScroll(target), { immediate });
   } else {
-    target.scrollIntoView({ block: "start" });
+    const top = anchorScroll(target);
+    if (immediate) window.scrollTo(0, top);
+    else window.scrollTo({ top, behavior: "smooth" });
   }
+}
+
+/** Usado pelo herói (Desça) para cair na coleção no mesmo ponto do menu. */
+export function scrollPageTo(hash: string, immediate = false) {
+  const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis ?? null;
+  scrollToHash(lenis, hash, immediate);
 }
 
 /** Rola com suavidade via Lenis e cuida das âncoras (#loja, #marca, …). */
@@ -32,12 +56,18 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (!fine) return;
     const lenis = new Lenis({
       autoRaf: true,
-      lerp: 0.1,
-      wheelMultiplier: 1,
+      duration: 1.15,
+      smoothWheel: true,
+      anchors: false,
     });
     lenisRef.current = lenis;
+    // O navegador devolveria a rolagem da página anterior e a foto abriria cortada.
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
     // Expõe a instância para integração com GSAP/ScrollTrigger (como no site antigo).
     (window as unknown as { haruLenis?: Lenis }).haruLenis = lenis;
     window.dispatchEvent(new CustomEvent("haru:lenis-ready", { detail: lenis }));
@@ -62,20 +92,61 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
     document.addEventListener("click", onClick);
     return () => {
       document.removeEventListener("click", onClick);
+      history.scrollRestoration = previousRestoration;
       delete (window as unknown as { haruLenis?: Lenis }).haruLenis;
       lenis.destroy();
       lenisRef.current = null;
     };
   }, []);
 
-  useEffect(() => {
-    if (!window.location.hash) return;
-    // Espera a nova rota pintar antes de rolar (duplo rAF).
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        scrollToHash(lenisRef.current, window.location.hash),
-      ),
-    );
+  useLayoutEffect(() => {
+    const hash = window.location.hash;
+    if (hash) {
+      // Imediato: o Lenis ainda tem a altura da página anterior e, 250ms
+      // depois, o resize dele interrompe uma rolagem suave no meio.
+      const run = () => scrollToHash(lenisRef.current, hash, true);
+      let second = 0;
+      const frame = requestAnimationFrame(() => {
+        second = requestAnimationFrame(run);
+      });
+      const settle = window.setTimeout(() => {
+        const target = resolveAnchor(hash);
+        if (!target) return;
+        const top = target.getBoundingClientRect().top;
+        const trackBottom = document.querySelector(".hero-track")?.getBoundingClientRect().bottom ?? -1;
+        const forestLeft = trackBottom <= 1;
+        const inPlace = top > -8 && top < window.innerHeight * 0.55;
+        if (!forestLeft || !inPlace) run();
+      }, 700);
+      return () => {
+        cancelAnimationFrame(frame);
+        cancelAnimationFrame(second);
+        window.clearTimeout(settle);
+      };
+    }
+    // Sem âncora, a página começa no topo. O Lenis trata "já estou em 0"
+    // como nada a fazer, mesmo quando o ScrollTrigger devolveu a rolagem
+    // da loja por cima. Por isso a janela é ajustada à parte.
+    const toTop = () => {
+      window.scrollTo(0, 0);
+      const lenis = lenisRef.current;
+      if (!lenis) return;
+      if (lenis.scroll > 1) lenis.scrollTo(0, { immediate: true, force: true });
+      if (window.scrollY > 0) window.scrollTo(0, 0);
+      if (window.scrollY <= 1 && lenis.scroll > 1) lenis.resize();
+    };
+    toTop();
+    // O refresh do ScrollTrigger roda no próximo frame e pode repor a
+    // rolagem. O segundo frame corre depois disso.
+    let second = 0;
+    const frame = requestAnimationFrame(() => {
+      toTop();
+      second = requestAnimationFrame(toTop);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(second);
+    };
   }, [pathname]);
 
   return <>{children}</>;

@@ -8,20 +8,18 @@ export default function ProductsGallery() {
   const { t } = useI18n();
 
   return (
-    <section className="md:mt-10 p-10" id="store">
-      <span className="flex flex-col gap-10 py-15">
-        <p className="uppercase tracking-widest text-sm font-light">
-          {t("shop.kicker")}
-        </p>
-        <p className="font-[Cormorant_Garamond_Variable] text-5xl font-medium">
-          {t("shop.title")}
-        </p>
-      </span>
-      <span className="grid place-items-center grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4  gap-10">
+    <section className="section products" id="loja">
+      <div className="products__head">
+        <div>
+          <p className="kicker reveal">{t("shop.kicker")}</p>
+          <h2 className="products__title reveal">{t("shop.title")}</h2>
+        </div>
+      </div>
+      <div className="products__grid">
         {PRODUCTS.map((product) => (
           <Product key={product.slug} product={product} />
         ))}
-      </span>
+      </div>
     </section>
   );
 }

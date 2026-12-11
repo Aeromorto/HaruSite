@@ -1,0 +1,337 @@
+/* A HARU já tem o tema claro e o kraft. Sem isto, o modo escuro do
+   navegador repinta o creme de marrom e clareia o texto. */
+:root {
+  color-scheme: light only;
+}
+
+/* O pin do ScrollTrigger embrulha a seção num pin-spacer e quebra o DOM do React.
+   A distância é a mesma da V6.2: 1.2 viewport no desktop, 0.85 no celular. */
+.hero-track {
+  height: 220vh;
+}
+
+.hero-track > .hero {
+  position: sticky;
+  top: 0;
+}
+
+@media (max-width: 767px) {
+  .hero-track {
+    height: 185vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-track {
+    height: auto;
+  }
+
+  .hero-track > .hero {
+    position: relative;
+  }
+}
+
+/* No topo, antes de rolar, o menu fica parado sobre a floresta.
+   Assim que o scroll começa, ele sai. Volta fixo quando a foto acaba.
+   Sem :has(): o compilador de CSS remove essa pseudoclasse do arquivo servido. */
+.hero-track ~ .nav {
+  transition:
+    transform 0.45s var(--ease),
+    opacity 0.4s var(--ease),
+    visibility 0s;
+}
+
+html.nav-hero-hide .hero-track ~ .nav {
+  transform: translateY(-100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 0.45s var(--ease),
+    opacity 0.4s var(--ease),
+    visibility 0s linear 0.45s;
+}
+
+/* Slogan da floresta, 12% maior que o clamp(0.68rem, 1.45vw, 0.8rem). */
+.hero__tag {
+  font-size: clamp(0.7616rem, 1.624vw, 0.896rem);
+}
+
+/* O cavalo da floresta usa a mesma cor do nome HARU, que muda com o tema. */
+.hero__logo-wrap > .hero__logo {
+  display: block;
+  aspect-ratio: 587 / 695;
+  background-color: var(--ivory);
+  -webkit-mask: url("/logos/logo-light.png") center / contain no-repeat;
+  mask: url("/logos/logo-light.png") center / contain no-repeat;
+  transition: background-color var(--theme-time) var(--theme-ease);
+}
+
+/* O cavalo do rodapé segue o oliva da página, verde na clara e marrom na kraft. */
+.footer__mark {
+  background-color: var(--olive);
+  -webkit-mask: url("/logos/logo-olive.png") center / contain no-repeat;
+  mask: url("/logos/logo-olive.png") center / contain no-repeat;
+  transition: background-color var(--theme-time) var(--theme-ease);
+}
+
+.footer__mark img {
+  opacity: 0;
+}
+
+/* Na loja, a foto entra pelo lado de onde o usuário vai, e a anterior sai pelo outro. */
+.card__media {
+  overflow: hidden;
+}
+
+.card__track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.5s var(--ease);
+}
+
+.card__media .card__track img {
+  position: relative;
+  inset: auto;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.product__frame .product__photo {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: none;
+}
+
+.product__frame .product__photo.is-on,
+.product__frame .product__photo.is-leaving {
+  opacity: 1;
+}
+
+.product__frame .product__photo.is-on {
+  transition: transform 0.7s var(--ease);
+}
+
+.product__frame[data-sliding="true"][data-dir="forward"] .product__photo.is-on {
+  animation: haru-slide-from-right 0.55s var(--ease);
+}
+
+.product__frame[data-sliding="true"][data-dir="forward"] .product__photo.is-leaving {
+  animation: haru-slide-to-left 0.55s var(--ease);
+}
+
+.product__frame[data-sliding="true"][data-dir="back"] .product__photo.is-on {
+  animation: haru-slide-from-left 0.55s var(--ease);
+}
+
+.product__frame[data-sliding="true"][data-dir="back"] .product__photo.is-leaving {
+  animation: haru-slide-to-right 0.55s var(--ease);
+}
+
+@keyframes haru-slide-from-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes haru-slide-to-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+@keyframes haru-slide-from-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes haru-slide-to-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__track,
+  .product__frame[data-sliding="true"][data-dir] .product__photo.is-on,
+  .product__frame[data-sliding="true"][data-dir] .product__photo.is-leaving,
+  .product__frame .product__photo.is-on {
+    animation: none;
+    transition: none;
+  }
+}
+
+.admin-root,
+.admin-login {
+  min-height: 100vh;
+  background: var(--ivory);
+  color: var(--text);
+  font-family: "Outfit", sans-serif;
+}
+
+.admin-login {
+  max-width: 28rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.admin-login h1,
+.admin-root h1 {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(2.4rem, 5vw, 3.2rem);
+  font-weight: 500;
+}
+
+.admin-root > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgb(0 0 0 / 10%);
+  padding: 1rem 1.5rem;
+}
+
+.admin-root > header p {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.875rem;
+}
+
+.admin-root > header nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+
+.admin-root > header button {
+  background: none;
+  color: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.admin-root > main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.admin-root h2 {
+  font-size: 1.125rem;
+  margin-bottom: 0.75rem;
+}
+
+.admin-cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.admin-cards article {
+  border: 1px solid rgb(0 0 0 / 10%);
+  padding: 1rem;
+}
+
+.admin-cards article p:last-child {
+  font-size: 1.875rem;
+}
+
+.admin-split {
+  display: grid;
+  gap: 2rem;
+}
+
+@media (min-width: 768px) {
+  .admin-split {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.admin-root table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.admin-root th,
+.admin-root td,
+.admin-root li {
+  border-bottom: 1px solid rgb(0 0 0 / 10%);
+}
+
+.admin-root th,
+.admin-root td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  vertical-align: top;
+}
+
+.admin-root a {
+  color: inherit;
+}
+
+.admin-root main a {
+  text-decoration: underline;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.admin-filters a[aria-current="page"] {
+  text-decoration: underline;
+}
+
+.admin-root input,
+.admin-root select,
+.admin-login input {
+  border: 1px solid rgb(0 0 0 / 18%);
+  background: var(--white);
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+}
+
+.admin-login form,
+.admin-root main form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.admin-login label,
+.admin-root main form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.admin-login button,
+.admin-root main button {
+  background: var(--olive-deep);
+  color: var(--white);
+  padding: 0.55rem 1rem;
+}
+
+.admin-root p,
+.admin-login p {
+  font-size: 0.875rem;
+}

@@ -18,8 +18,8 @@ export class PayError extends Error {
 
 export const CATALOG: Record<string, { title: string; cents: number }> = {
   p1: { title: "Escova de bambu", cents: 4800 },
-  p2: { title: "Kit de duas", cents: 8600 },
-  p4: { title: "Kit da casa", cents: 16800 },
+  p2: { title: "Par", cents: 8600 },
+  p4: { title: "Casa", cents: 16800 },
 };
 
 export const MP_PAYMENTS = "https://api.mercadopago.com/v1/payments";

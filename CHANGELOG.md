@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.7.0 — 2026-12-11
+
+- Versão candidata a final. O visual volta ao da V6.2 estática: sem Tailwind e sem daisyUI.
+- Cabeçalho some na floresta e volta na coleção. A loja abre com a floresta já fora da tela.
+- Nomes Par e Casa. Slogan da floresta: "Higiene feita de matéria."
+- As pastas `v2`–`v6.2`, `apps/` e `packages/` continuam no repositório.
+
 ## 6.1.0 — 2026-10-13
 
 - O site passa a ser um único aplicativo Next.js (App Router), com daisyUI,

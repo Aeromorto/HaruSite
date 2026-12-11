@@ -1,171 +1,213 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Apple, ChevronLeft, CreditCard, QrCode } from "lucide-react";
-import { useCart } from "../cart/cartContext";
-import { useI18n, money } from "@/app/_lib/i18n";
-import Shipping from "../shipping/shipping";
+import { asset } from "@/app/_lib/assets";
+import { money, useI18n } from "@/app/_lib/i18n";
 import { SPECS, type ProductShape } from "@/app/_data/products";
 import { track } from "@/app/_lib/trackClient";
+import { useCart } from "../cart/cartContext";
+import { useCartUi } from "../cart/cartShell";
+import Shipping from "../shipping/shipping";
 
-interface ProductPageProps {
+export default function ProductPage({
+  product,
+  collection,
+}: {
   product: ProductShape;
   collection: ProductShape[];
-}
-
-export default function ProductPage({ product, collection }: ProductPageProps) {
-  const [active, setActive] = useState(0);
-  const { add } = useCart();
+}) {
   const { t } = useI18n();
-  const others = collection.filter((p) => p.slug !== product.slug);
+  const { add } = useCart();
+  const { openCheckout } = useCartUi();
+  const [active, setActive] = useState(0);
+  const [leaving, setLeaving] = useState<number | null>(null);
+  const [dir, setDir] = useState<"forward" | "back">("forward");
+  const [sliding, setSliding] = useState(false);
+  const [origin, setOrigin] = useState("50% 50%");
+  const [zoomed, setZoomed] = useState(false);
   const specs = SPECS[product.slug] ?? [];
+  const others = collection.filter((item) => item.slug !== product.slug);
 
   useEffect(() => {
     track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
   }, [product.id, product.slug]);
 
-  return (
-    <main
-      id="main"
-      tabIndex={-1}
-      className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-10 md:grid-cols-2"
-    >
-      <section className="flex flex-col gap-3">
-        <figure className="overflow-hidden rounded">
-          <Image
-            src={product.gallery[active]}
-            alt={t(`${product.prefix}.alt`)}
-            width={1024}
-            height={1024}
-            className="aspect-square w-full bg-ivory object-contain"
-          />
-        </figure>
-        <div className="grid grid-cols-4 gap-2">
-          {product.gallery.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => setActive(i)}
-              aria-label={`${t("product.view")} ${i + 1}/${product.gallery.length}`}
-              className={
-                i === active
-                  ? "opacity-100 ring-1 ring-olive ring-offset-1"
-                  : "opacity-60 hover:opacity-100"
-              }
-            >
-              <Image
-                src={src}
-                alt=""
-                width={256}
-                height={256}
-                className="aspect-square w-full rounded bg-ivory object-contain"
-              />
-            </button>
-          ))}
-        </div>
-      </section>
+  function show(index: number, direction?: "forward" | "back") {
+    if (index === active || product.gallery.length < 2) return;
+    setDir(direction ?? (index > active ? "forward" : "back"));
+    setLeaving(active);
+    setSliding(true);
+    setActive(index);
+  }
 
-      <section className="flex flex-col gap-3 text-olive-deep">
-        <span className="flex items-center gap-1">
-          <ChevronLeft strokeWidth={1} size={18} />
-          <Link href="/#store" className="font-light text-xs uppercase">
+  return (
+    <main id="conteudo" tabIndex={-1}>
+      <article className="product">
+        <div className="product__stage">
+          <div
+            className="product__gallery"
+            data-gallery
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+              event.preventDefault();
+              const step = event.key === "ArrowRight" ? 1 : -1;
+              show(
+                (active + step + product.gallery.length) % product.gallery.length,
+                step > 0 ? "forward" : "back",
+              );
+            }}
+          >
+            <figure
+              className="product__frame"
+              data-dir={dir}
+              data-sliding={sliding ? "true" : undefined}
+              onMouseMove={(event) => {
+                if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+                const rect = event.currentTarget.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const x = ((event.clientX - rect.left) / rect.width) * 100;
+                const y = ((event.clientY - rect.top) / rect.height) * 100;
+                setOrigin(`${x}% ${y}%`);
+                setZoomed(true);
+              }}
+              onMouseLeave={() => {
+                setZoomed(false);
+                setOrigin("50% 50%");
+              }}
+              onTouchStart={(event) => {
+                const touch = event.changedTouches[0];
+                event.currentTarget.dataset.x = String(touch.clientX);
+                event.currentTarget.dataset.y = String(touch.clientY);
+              }}
+              onTouchEnd={(event) => {
+                const startX = Number(event.currentTarget.dataset.x || 0);
+                const startY = Number(event.currentTarget.dataset.y || 0);
+                const touch = event.changedTouches[0];
+                const dx = touch.clientX - startX;
+                const dy = touch.clientY - startY;
+                if (Math.abs(dx) < 42 || Math.abs(dx) < Math.abs(dy)) return;
+                const step = dx < 0 ? 1 : -1;
+                show(
+                  (active + step + product.gallery.length) % product.gallery.length,
+                  step > 0 ? "forward" : "back",
+                );
+              }}
+            >
+              {product.gallery.map((src, index) => (
+                <img
+                  key={src}
+                  className={
+                    index === active
+                      ? zoomed
+                        ? "product__photo is-on is-zoomed"
+                        : "product__photo is-on"
+                      : index === leaving
+                        ? "product__photo is-leaving"
+                        : "product__photo"
+                  }
+                  src={src}
+                  alt={index === active ? t(`${product.prefix}.alt`) : ""}
+                  style={index === active ? { transformOrigin: origin } : undefined}
+                />
+              ))}
+            </figure>
+            {product.gallery.length > 1 && (
+              <div className="product__thumbs">
+                {product.gallery.map((src, index) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className={index === active ? "product__thumb is-on" : "product__thumb"}
+                    aria-current={index === active ? "true" : undefined}
+                    aria-label={`Foto ${index + 1}`}
+                    onClick={() => show(index)}
+                  >
+                    <img src={src} alt="" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="product__info">
+          <Link className="product__back" href="/#loja">
             {t("product.back")}
           </Link>
-        </span>
-        <p className="text-muted text-xs font-extralight uppercase tracking-widest">
-          {t("product.kicker")}
-        </p>
-        <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium">
-          {t(`${product.prefix}.name`)}
-        </h1>
-        <p className="text-sm">{money(product.price)}</p>
-        <p className="font-light">{t(`${product.prefix}.desc`)}</p>
-
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => add(product)}
-            className="btn btn-outline bg-transparent font-light text-sm uppercase tracking-widest"
-          >
-            {t("cart.add")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              add(product);
-              // A cesta vive no cabeçalho; abrimos o painel dela (desktop).
-              document
-                .getElementById("cart-drawer")
-                ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-            }}
-            className="btn bg-olive-deep font-light text-sm uppercase tracking-widest text-white"
-          >
-            {t("product.order")}
-          </button>
+          <p className="kicker">{t("product.kicker")}</p>
+          <h1 className="product__name">{t(`${product.prefix}.name`)}</h1>
+          <p className="product__price">{money(product.price)}</p>
+          <p className="product__lead">{t(`${product.prefix}.desc`)}</p>
+          <div className="product__actions">
+            <button type="button" className="product__cta product__cta--ghost" onClick={() => add(product)}>
+              {t("cart.add")}
+            </button>
+            <button
+              type="button"
+              className="product__cta"
+              onClick={() => {
+                add(product);
+                openCheckout();
+              }}
+            >
+              {t("product.order")}
+            </button>
+          </div>
+          <dl className="product__specs">
+            {specs.map((spec) => (
+              <div className="product__spec" key={spec.label}>
+                <dt>{t(spec.label)}</dt>
+                <dd>{t(spec.value)}</dd>
+              </div>
+            ))}
+          </dl>
+          <Shipping weight={product.weight} />
+          <section className="product__block" aria-labelledby="payTitle">
+            <h2 className="product__block-title" id="payTitle">
+              {t("product.pay")}
+            </h2>
+            <ul className="pays" aria-label={t("product.pay")}>
+              <li>
+                <svg className="pays__qr" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.2" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.2" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.2" />
+                  <path d="M14 14h2.2v2.2M21 14v2.5h-2.2M14 21h2.5M18.2 17.8H21V21h-2.8" />
+                </svg>
+                <img className="pays__pix" src={asset("/background/pix-word.png")} alt="Pix" width={214} height={122} />
+              </li>
+              <li>
+                <svg className="pays__ico pays__ico--card" viewBox="0 0 24 16" aria-hidden="true">
+                  <rect x="1.15" y="1.15" width="21.7" height="13.7" rx="1.7" fill="none" stroke="currentColor" strokeWidth="1.35" />
+                  <path fill="currentColor" d="M1.15 5.1h21.7v2.35H1.15z" />
+                  <path fill="currentColor" d="M4.1 10.7h4.6v1.35H4.1z" />
+                </svg>
+                <span>{t("product.cardPay")}</span>
+              </li>
+              <li>
+                <img className="pays__apple" src={asset("/background/apple-pay.png")} alt="" width={74} height={44} />
+                <span>{t("product.applePay")}</span>
+              </li>
+            </ul>
+          </section>
         </div>
+      </article>
 
-        <dl className="grid gap-4 py-4">
-          {specs.map((spec) => (
-            <div key={spec.label} className="flex flex-col">
-              <dt className="font-extralight">{t(spec.label)}</dt>
-              <dd className="font-light">{t(spec.value)}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <Shipping weight={product.weight} />
-
-        <section className="flex flex-col gap-3 border-t pt-4">
-          <h2 className="text-sm font-light uppercase">{t("product.pay")}</h2>
-          <ul className="flex items-center gap-5">
-            <li className="flex items-center gap-1 text-sm">
-              <QrCode size={18} />
-              <span>{t("product.pix")}</span>
-            </li>
-            <li className="flex items-center gap-1 text-sm">
-              <CreditCard size={18} />
-              <span>{t("product.cardPay")}</span>
-            </li>
-            <li className="flex items-center gap-1 text-sm">
-              <Apple size={18} />
-              <span>{t("product.applePay")}</span>
-            </li>
-          </ul>
-          <p className="text-sm font-light text-muted">{t("product.payLead")}</p>
-        </section>
-      </section>
-
-      <section className="md:col-span-2" aria-labelledby="also-title">
-        <h2
-          id="also-title"
-          className="font-[Cormorant_Garamond_Variable] mb-6 text-2xl font-medium"
-        >
+      <section className="also" aria-labelledby="alsoTitle">
+        <h2 className="also__title" id="alsoTitle">
           {t("product.also")}
         </h2>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div className="also__grid">
           {others.map((item) => (
-            <Link
-              key={item.slug}
-              href={`/products/${item.slug}`}
-              className="group flex items-center gap-4"
-            >
-              <Image
-                src={item.gallery[0]}
-                alt={t(`${item.prefix}.alt`)}
-                width={160}
-                height={160}
-                className="h-28 w-28 rounded bg-ivory object-contain"
-              />
-              <span className="flex flex-col gap-1">
-                <span className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
-                  {t(`${item.prefix}.name`)}
-                </span>
-                <span className="text-sm text-muted">{money(item.price)}</span>
-                <span className="text-sm font-light underline underline-offset-4">
-                  {t("product.view")}
-                </span>
+            <Link className="also__item" href={`/products/${item.slug}`} key={item.slug}>
+              <span className="also__photo">
+                <img src={item.gallery[0]} alt={t(`${item.prefix}.alt`)} width={480} height={480} />
+              </span>
+              <span className="also__copy">
+                <span className="also__name">{t(`${item.prefix}.name`)}</span>
+                <span className="also__price">{money(item.price)}</span>
+                <span className="also__view">{t("product.view")}</span>
               </span>
             </Link>
           ))}
