@@ -114,7 +114,7 @@ export default function HomeContent() {
             </a>
             <a
               className="btn btn-outline border-white/60 text-white bg-transparent font-light gap-2"
-              href="https://instagram.com"
+              href="https://www.instagram.com/harunaturais/"
               rel="noopener noreferrer"
               target="_blank"
             >

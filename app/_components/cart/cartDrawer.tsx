@@ -1,18 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import { Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { useState } from "react";
+import { Minus, Plus, ShoppingBasket, X } from "lucide-react";
 import { useCart } from "./cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
 import { getProduct } from "@/app/_data/products";
+import CheckoutPanel from "../checkout/checkoutPanel";
 
 export default function CartDrawer({
   id = "cart-drawer",
 }: {
   id?: string;
 }) {
-  const { items, count, total, decrease, increase, remove } = useCart();
+  const { items, count, total, decrease, increase, remove, clear } = useCart();
   const { t } = useI18n();
+  const [checkingOut, setCheckingOut] = useState(false);
 
   const label = (slug: string) => {
     const product = getProduct(slug);
@@ -28,7 +31,7 @@ export default function CartDrawer({
           className="drawer-button btn bg-transparent hover:bg-transparent border-0 relative"
           aria-label={count > 0 ? `${t("cart.open")} (${count})` : t("cart.open")}
         >
-          <ShoppingBag width={15} />
+          <ShoppingBasket width={15} />
           {count > 0 && (
             <span className="badge badge-sm badge-outline absolute -right-2 -top-2 bg-ivory text-olive-deep">
               {count}
@@ -42,10 +45,7 @@ export default function CartDrawer({
           aria-label={t("cart.close")}
           className="drawer-overlay"
         ></label>
-        <div
-          className="bg-ivory text-text flex min-h-full w-80 flex-col gap-5 p-6"
-          data-lenis-prevent
-        >
+        <div className="bg-ivory text-text flex min-h-full w-full max-w-md flex-col p-6">
           <div className="flex items-center justify-between">
             <p className="font-[Cormorant_Garamond_Variable] text-3xl font-semibold">
               {t("cart.title")}
@@ -59,10 +59,23 @@ export default function CartDrawer({
             </label>
           </div>
 
-          {items.length === 0 ? (
-            <p className="font-light text-sm">{t("cart.empty")}</p>
+          {checkingOut ? (
+            <div className="mt-5 min-h-0 flex-1 overflow-y-auto" data-lenis-prevent>
+              <CheckoutPanel
+                items={items}
+                onBack={() => setCheckingOut(false)}
+                onPaid={() => clear()}
+              />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center">
+              <p className="font-[Cormorant_Garamond_Variable] text-4xl">{t("cart.empty")}</p>
+              <a href="/#store" className="text-sm underline underline-offset-4">
+                {t("cart.shop")}
+              </a>
+            </div>
           ) : (
-            <ul className="flex flex-col gap-4">
+            <ul className="mt-5 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" data-lenis-prevent>
               {items.map((line) => (
                 <li
                   key={line.slug}
@@ -73,7 +86,7 @@ export default function CartDrawer({
                     alt={label(line.slug)}
                     width={64}
                     height={64}
-                    className="h-16 w-16 rounded object-cover"
+                    className="h-16 w-16 rounded bg-ivory object-contain"
                   />
                   <div className="flex flex-1 flex-col gap-1">
                     <p className="text-sm">{label(line.slug)}</p>
@@ -110,7 +123,7 @@ export default function CartDrawer({
             </ul>
           )}
 
-          {items.length > 0 && (
+          {!checkingOut && items.length > 0 && (
             <>
               <div className="flex justify-between text-sm">
                 <span className="font-light">{t("cart.subtotal")}</span>
@@ -119,12 +132,10 @@ export default function CartDrawer({
               <button
                 type="button"
                 className="btn bg-olive-deep font-light tracking-widest text-white uppercase text-sm"
+                onClick={() => setCheckingOut(true)}
               >
                 {t("cart.checkout")}
               </button>
-              <p className="text-xs font-light text-muted">
-                {t("check.stub")}
-              </p>
             </>
           )}
         </div>

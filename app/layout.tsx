@@ -4,6 +4,7 @@ import SmoothScroll from "./_components/smoothScroll/smoothScroll";
 import { I18nProvider } from "./_lib/i18n";
 import { CartProvider } from "./_components/cart/cartContext";
 import SkipLink from "./_components/skipLink/skipLink";
+import VisitBeacon from "./_components/analytics/visitBeacon";
 import { asset } from "./_lib/assets";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <I18nProvider>
           <CartProvider>
+            <VisitBeacon />
             <SkipLink />
             <SmoothScroll>{children}</SmoothScroll>
           </CartProvider>

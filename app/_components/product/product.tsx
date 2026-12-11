@@ -2,24 +2,37 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { useI18n, money } from "@/app/_lib/i18n";
 import type { ProductShape } from "@/app/_data/products";
 
 export default function Product({ product }: { product: ProductShape }) {
   const { t } = useI18n();
+  const [frame, setFrame] = useState(0);
+
+  function scrub(event: React.MouseEvent<HTMLElement>) {
+    if (product.gallery.length < 2) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(0.999, Math.max(0, (event.clientX - rect.left) / rect.width));
+    setFrame(Math.floor(ratio * product.gallery.length));
+  }
 
   return (
     <Link
       href={`/products/${product.slug}`}
       className="card max-w-125 min-w-50"
     >
-      <figure>
+      <figure
+        className="aspect-square bg-ivory"
+        onMouseMove={scrub}
+        onMouseLeave={() => setFrame(0)}
+      >
         <Image
           alt={t(`${product.prefix}.alt`)}
-          src={product.gallery[0]}
+          src={product.gallery[frame] || product.gallery[0]}
           width={1024}
           height={1024}
-          className="w-full"
+          className="h-full w-full object-contain"
         />
       </figure>
       <div className="p-2 card-body">

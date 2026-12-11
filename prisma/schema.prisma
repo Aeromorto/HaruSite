@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Pedido criado pelo checkout. O preço vem do catálogo do servidor.
+model Order {
+  id             String   @id @default(cuid())
+  reference      String   @unique
+  paymentId      String?
+  email          String
+  whatsapp       String   @default("")
+  name           String   @default("")
+  addressJson    String
+  itemsJson      String
+  totalCents     Int
+  paymentStatus  String   @default("pending")
+  statusDetail   String   @default("")
+  shippingStatus String   @default("pending")
+  live           Boolean  @default(false)
+  sessionId      String   @default("")
+  coupon         String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([paymentStatus])
+  @@index([sessionId])
+  @@index([email])
+}
+
+/// Visita, produto visto, foto da cesta, início do pagamento.
+model Visit {
+  id        String   @id @default(cuid())
+  sessionId String
+  kind      String
+  productId String   @default("")
+  path      String   @default("")
+  cartJson  String   @default("[]")
+  email     String   @default("")
+  whatsapp  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([kind])
+}

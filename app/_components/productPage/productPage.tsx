@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Apple, ChevronLeft, CreditCard, QrCode } from "lucide-react";
 import { useCart } from "../cart/cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
 import Shipping from "../shipping/shipping";
 import { SPECS, type ProductShape } from "@/app/_data/products";
+import { track } from "@/app/_lib/trackClient";
 
 interface ProductPageProps {
   product: ProductShape;
@@ -20,6 +21,10 @@ export default function ProductPage({ product, collection }: ProductPageProps) {
   const { t } = useI18n();
   const others = collection.filter((p) => p.slug !== product.slug);
   const specs = SPECS[product.slug] ?? [];
+
+  useEffect(() => {
+    track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
+  }, [product.id, product.slug]);
 
   return (
     <main
@@ -34,7 +39,7 @@ export default function ProductPage({ product, collection }: ProductPageProps) {
             alt={t(`${product.prefix}.alt`)}
             width={1024}
             height={1024}
-            className="w-full object-cover"
+            className="aspect-square w-full bg-ivory object-contain"
           />
         </figure>
         <div className="grid grid-cols-4 gap-2">
@@ -55,7 +60,7 @@ export default function ProductPage({ product, collection }: ProductPageProps) {
                 alt=""
                 width={256}
                 height={256}
-                className="w-full rounded object-cover"
+                className="aspect-square w-full rounded bg-ivory object-contain"
               />
             </button>
           ))}
@@ -151,7 +156,7 @@ export default function ProductPage({ product, collection }: ProductPageProps) {
                 alt={t(`${item.prefix}.alt`)}
                 width={160}
                 height={160}
-                className="h-28 w-28 rounded object-cover"
+                className="h-28 w-28 rounded bg-ivory object-contain"
               />
               <span className="flex flex-col gap-1">
                 <span className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
