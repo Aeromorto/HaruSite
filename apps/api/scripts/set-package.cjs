@@ -9,19 +9,21 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const args = process.argv.slice(2);
 const d1 = args.find(a => a === '--remote' || a === '--local');
-const [slug, ...raw] = args.filter(a => a !== d1);
+const provisional = args.includes('--provisional');
+const [slug, ...raw] = args.filter(a => a !== d1 && a !== '--provisional');
 const n = raw.map(Number);
-if (!slug || !/^[a-z0-9-]{1,60}$/.test(slug) || n.length !== 4 || n.some(v => !Number.isInteger(v) || v <= 0) || (!d1 && !process.env.DATABASE_FILE)) {
-  console.error('Uso: npm run package:set -- <slug> <peso_g> <largura_cm> <altura_cm> <comprimento_cm> [--local|--remote]');
+if (!slug || !/^[a-z0-9-]{1,60}$/.test(slug) || n.length !== 4 || n.some(v => !Number.isSafeInteger(v) || v <= 0) || (!d1 && !process.env.DATABASE_FILE)) {
+  console.error('Uso: npm run package:set -- <slug> <peso_g> <largura_cm> <altura_cm> <comprimento_cm> [--local|--remote] [--provisional]');
   process.exit(1);
 }
-const SQL = `UPDATE variants SET weight_g=?,width_cm=?,height_cm=?,length_cm=?
+const SQL = `UPDATE variants SET weight_g=?,width_cm=?,height_cm=?,length_cm=?,package_verified=?
   WHERE product_id=(SELECT id FROM products WHERE slug=?)`;
+const dimensions = [...n, Number(!provisional)];
 let changes;
 if (d1) {
   // O wrangler não aceita parâmetros: os valores já foram validados (inteiros e slug).
   let i = 0;
-  const values = [...n, `'${slug}'`];
+  const values = [...dimensions, `'${slug}'`];
   // RETURNING porque o D1 local não informa quantas linhas mudaram.
   const command = SQL.replace(/\?/g, () => values[i++]).replace(/\s+/g, ' ') + ' RETURNING sku';
   const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'haru', d1, '--json', '--command', command],
@@ -30,7 +32,7 @@ if (d1) {
   changes = JSON.parse(r.stdout)[0].results.length;
 } else {
   const db = new DatabaseSync(path.resolve(__dirname, '../../..', process.env.DATABASE_FILE));
-  ({ changes } = db.prepare(SQL).run(...n, slug));
+  ({ changes } = db.prepare(SQL).run(...dimensions, slug));
   db.close();
 }
 console.log(changes ? 'Medidas gravadas.' : 'Produto não encontrado.');

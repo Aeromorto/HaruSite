@@ -9,6 +9,7 @@ import { handleAsNodeRequest } from "cloudflare:node";
 import { createApp } from "../dist/bootstrap.js";
 import { D1Database } from "../dist/database.d1.js";
 import { KvCache } from "../dist/cache.kv.js";
+import { WorkerThrottlerStorage } from "../dist/throttler.worker.js";
 
 // Porta interna do isolate: não abre nada para fora.
 const PORT = 8787;
@@ -21,6 +22,7 @@ export default {
     ready ??= createApp({
       database: new D1Database(env.DB),
       cache: new KvCache(env.CACHE),
+      throttlerStorage: new WorkerThrottlerStorage(),
     })
       .then((app) => app.listen(PORT))
       .catch((error) => {

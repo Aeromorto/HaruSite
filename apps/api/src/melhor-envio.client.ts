@@ -42,18 +42,31 @@ export class MelhorEnvioClient {
     if (!value) throw new ServiceUnavailableException(`${name} não configurada`);
     return value;
   }
+  private credentialName(name: "CLIENT_ID" | "CLIENT_SECRET"): string {
+    const prefix = this.environment === "production" ? "MELHOR_ENVIO_PRODUCTION" : "MELHOR_ENVIO";
+    return `${prefix}_${name}`;
+  }
+  get webhookSecret(): string | undefined {
+    return process.env[this.credentialName("CLIENT_SECRET")];
+  }
+  private get fixedToken(): string | undefined {
+    return this.environment === "sandbox" ? process.env.MELHOR_ENVIO_TOKEN : undefined;
+  }
 
   /** Início do OAuth. O state é de uso único e expira em dez minutos. */
   async authorizeUrl(): Promise<string> {
+    const clientId = this.required(this.credentialName("CLIENT_ID"));
+    this.required(this.credentialName("CLIENT_SECRET"));
+    const redirectUri = this.required("MELHOR_ENVIO_REDIRECT_URI");
     const state = randomBytes(32).toString("hex");
     await this.db.run("DELETE FROM oauth_states WHERE expires_at<?", [Date.now()]);
     await this.db.run("INSERT INTO oauth_states(state_hash,expires_at) VALUES(?,?)", [
-      sha(state),
+      sha(`${this.environment}:${state}`),
       Date.now() + 600000,
     ]);
     const query = new URLSearchParams({
-      client_id: this.required("MELHOR_ENVIO_CLIENT_ID"),
-      redirect_uri: this.required("MELHOR_ENVIO_REDIRECT_URI"),
+      client_id: clientId,
+      redirect_uri: redirectUri,
       response_type: "code",
       state,
       scope: SCOPES,
@@ -63,7 +76,7 @@ export class MelhorEnvioClient {
   async finishAuthorization(code: string, state: string): Promise<void> {
     const { changes } = await this.db.run(
       "DELETE FROM oauth_states WHERE state_hash=? AND expires_at>=?",
-      [sha(state), Date.now()],
+      [sha(`${this.environment}:${state}`), Date.now()],
     );
     if (!changes) throw new BadRequestException("Autorização inválida ou expirada");
     await this.requestToken({
@@ -83,8 +96,8 @@ export class MelhorEnvioClient {
           "User-Agent": this.required("MELHOR_ENVIO_USER_AGENT"),
         },
         body: JSON.stringify({
-          client_id: this.required("MELHOR_ENVIO_CLIENT_ID"),
-          client_secret: this.required("MELHOR_ENVIO_CLIENT_SECRET"),
+          client_id: this.required(this.credentialName("CLIENT_ID")),
+          client_secret: this.required(this.credentialName("CLIENT_SECRET")),
           ...fields,
         }),
         signal: AbortSignal.timeout(10000),
@@ -131,7 +144,7 @@ export class MelhorEnvioClient {
     );
   }
   private async token(): Promise<string> {
-    if (process.env.MELHOR_ENVIO_TOKEN) return process.env.MELHOR_ENVIO_TOKEN;
+    if (this.fixedToken) return this.fixedToken;
     const row = await this.row();
     if (!row) throw new ServiceUnavailableException("Melhor Envio não conectado");
     // Renova com folga: o refresh token vale mais que o de acesso, mas também expira.
@@ -159,7 +172,7 @@ export class MelhorEnvioClient {
     };
     const used = await this.token();
     let response = await send(used);
-    if (response.status === 401 && !process.env.MELHOR_ENVIO_TOKEN) {
+    if (response.status === 401 && !this.fixedToken) {
       const row = (await this.row())!;
       // Outra requisição pode já ter renovado enquanto esta esperava.
       response = await send(
@@ -167,9 +180,7 @@ export class MelhorEnvioClient {
       );
     }
     if (response.status >= 500) {
-      // Só o começo da resposta: basta para achar a causa, e o pedido enviado não é registrado.
-      const detail = (await response.text().catch(() => "")).slice(0, 300);
-      console.error(`Melhor Envio ${response.status} em ${path}: ${detail}`);
+      console.error(`Melhor Envio ${response.status} em ${path}`);
       throw new UnknownOutcomeError("Melhor Envio indisponível");
     }
     let data: unknown;

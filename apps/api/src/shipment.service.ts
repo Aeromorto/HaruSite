@@ -47,7 +47,7 @@ export class ShipmentService {
     private readonly shipping: ShippingService,
   ) {}
 
-  private sender() {
+  private sender(commercial: boolean) {
     const e = process.env;
     const from = {
       name: e.SHIP_FROM_NAME,
@@ -56,6 +56,7 @@ export class ShipmentService {
       // A API pede um ou outro: CNPJ para empresa, CPF para pessoa física.
       document: e.SHIP_FROM_COMPANY_DOCUMENT ? undefined : e.SHIP_FROM_DOCUMENT,
       company_document: e.SHIP_FROM_COMPANY_DOCUMENT || undefined,
+      state_register: commercial ? e.SHIP_FROM_STATE_REGISTER : undefined,
       address: e.SHIP_FROM_ADDRESS,
       number: e.SHIP_FROM_NUMBER,
       district: e.SHIP_FROM_DISTRICT,
@@ -69,6 +70,8 @@ export class ShipmentService {
     ).filter((k) => !from[k]);
     if (missing.length || (!from.document && !from.company_document))
       throw new ServiceUnavailableException("Remetente incompleto: confira as variáveis SHIP_FROM_*");
+    if (commercial && (!from.company_document || !from.state_register))
+      throw new ServiceUnavailableException("Configure o CNPJ e a inscrição estadual do remetente");
     return from;
   }
 
@@ -96,8 +99,16 @@ export class ShipmentService {
     );
   }
 
-  async create(reference: string, serviceId: number, to: Recipient, input: QuoteItem[]) {
-    const from = this.sender();
+  async create(
+    reference: string, serviceId: number, to: Recipient, input: QuoteItem[],
+    { invoiceKey, nonCommercial }: { invoiceKey?: string; nonCommercial?: boolean } = {},
+  ) {
+    if (invoiceKey && nonCommercial)
+      throw new BadRequestException("Informe nota fiscal ou declaração de conteúdo");
+    if (!invoiceKey && (nonCommercial === false ||
+        (this.client.environment === "production" && !nonCommercial)))
+      throw new BadRequestException("Informe a chave da nota fiscal ou selecione declaração de conteúdo quando aplicável");
+    const from = this.sender(Boolean(invoiceKey));
     const items = await this.shipping.items(input);
     const rate = (await this.shipping.detailed(to.cep, input, true)).find(
       (r) => r.serviceId === serviceId,
@@ -149,8 +160,8 @@ export class ShipmentService {
           receipt: false,
           own_hand: false,
           reverse: false,
-          // Declaração de conteúdo. Com nota fiscal este campo e invoice.key mudam.
-          non_commercial: true,
+          non_commercial: !invoiceKey,
+          invoice: invoiceKey ? { key: invoiceKey } : undefined,
           tags: [{ tag: reference, url: null }],
         },
       });
@@ -226,8 +237,8 @@ export class ShipmentService {
     const status = data.status === "pending" ? "cart" : data.status;
     await this.db.run(
       `UPDATE shipments SET status=?,tracking=COALESCE(?,tracking),updated_at=datetime('now')
-       WHERE melhor_envio_id=? AND status NOT IN ('delivered','canceled','cancelled')`,
-      [status, data.tracking ?? null, id],
+       WHERE melhor_envio_id=? AND environment=? AND status NOT IN ('delivered','canceled','cancelled')`,
+      [status, data.tracking ?? null, id, this.client.environment],
     );
   }
 }

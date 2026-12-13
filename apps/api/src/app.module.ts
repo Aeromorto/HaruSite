@@ -11,7 +11,7 @@ import {
   Res,
 } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerGuard, ThrottlerModule, type ThrottlerStorage } from "@nestjs/throttler";
 import { IsInt, IsString, Matches, Max, Min } from "class-validator";
 import type { Request, Response } from "express";
 import { Database } from "./database";
@@ -76,6 +76,7 @@ class StoreController {
 export interface Drivers {
   database: Database;
   cache: Cache;
+  throttlerStorage?: ThrottlerStorage;
 }
 
 /**
@@ -95,9 +96,12 @@ class ClientThrottlerGuard extends ThrottlerGuard {
 @Module({})
 export class AppModule {
   static register(drivers: Drivers): DynamicModule {
+    const throttlers = [{ ttl: 60000, limit: 120 }];
     return {
       module: AppModule,
-      imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }])],
+      imports: [ThrottlerModule.forRoot(drivers.throttlerStorage
+        ? { throttlers, storage: drivers.throttlerStorage }
+        : throttlers)],
   controllers: [
     StoreController,
     ShippingController,

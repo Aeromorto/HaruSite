@@ -20,6 +20,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsInt,
   IsOptional,
@@ -66,6 +67,8 @@ export class CreateShipmentDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20)
   @ValidateNested({ each: true }) @Type(() => QuoteItemDto)
   items!: QuoteItemDto[];
+  @IsOptional() @Matches(/^\d{44}$/) invoiceKey?: string;
+  @IsOptional() @IsBoolean() nonCommercial?: boolean;
 }
 const sameText = (a: string, b: string) =>
   timingSafeEqual(
@@ -113,7 +116,7 @@ export class MelhorEnvioController {
   }
   @Post("webhook") @HttpCode(200)
   async webhook(@Req() req: RawBodyRequest<Request>) {
-    const secret = process.env.MELHOR_ENVIO_CLIENT_SECRET;
+    const secret = this.client.webhookSecret;
     const signature = req.headers["x-me-signature"];
     if (!secret || !req.rawBody || typeof signature !== "string")
       throw new UnauthorizedException();
@@ -131,7 +134,8 @@ export class MelhorEnvioController {
 export class ShipmentController {
   constructor(private readonly shipments: ShipmentService) {}
   @Post() create(@Body() dto: CreateShipmentDto) {
-    return this.shipments.create(dto.reference, dto.serviceId, dto.to, dto.items);
+    const { reference, serviceId, to, items, invoiceKey, nonCommercial } = dto;
+    return this.shipments.create(reference, serviceId, to, items, { invoiceKey, nonCommercial });
   }
   @Get(":reference") find(@Param("reference") reference: string) {
     return this.shipments.find(reference);

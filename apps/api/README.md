@@ -61,6 +61,32 @@ Cloudflare deixe essa variável vazia, porque o header pode ser forjado.
 o Melhor Envio volta para `/api/melhor-envio/callback`. Os tokens ficam no banco
 e são renovados sozinhos enquanto houver uso.
 
+### Ativar o Melhor Envio de produção
+
+1. No [Melhor Envio de produção](https://melhorenvio.com.br/), crie o aplicativo da
+   HARU em **Integrações → Área Dev**. Use
+   `https://haru-api.prod-haru.workers.dev/api/melhor-envio/callback` no cadastro e
+   `https://haru-api.prod-haru.workers.dev/api/melhor-envio/webhook` como webhook.
+   O callback também deve ser o valor de `MELHOR_ENVIO_REDIRECT_URI` no Worker.
+2. Cadastre o Client ID e o Client Secret do aplicativo com
+   `wrangler secret put MELHOR_ENVIO_PRODUCTION_CLIENT_ID` e
+   `wrangler secret put MELHOR_ENVIO_PRODUCTION_CLIENT_SECRET`.
+3. Troque `MELHOR_ENVIO_ENV` para `production` no `wrangler.jsonc`, publique com
+   `npm run worker:deploy`, gere o link administrativo de conexão e autorize a
+   conta. Habilite PAC e SEDEX nas configurações do aplicativo autorizado.
+4. Grave as medidas reais da embalagem fechada com
+   `npm run package:set -- <slug> <peso_g> <largura_cm> <altura_cm> <comprimento_cm> --remote`
+   para `escova`, `kit` e `kit-quatro`. Use inteiros arredondados para cima. Para
+   testes, `--provisional` grava medidas que só serão aceitas no sandbox.
+5. Confira a cotação com as três embalagens e com os Correios habilitados.
+   O fluxo atual oferece serviços de um volume por envio.
+
+Em produção, ao criar um envio comercial, informe `invoiceKey` com os 44
+dígitos da NF-e e configure o CNPJ e a inscrição estadual do remetente
+(`SHIP_FROM_COMPANY_DOCUMENT` e `SHIP_FROM_STATE_REGISTER`). Para um envio
+elegível à declaração de conteúdo, informe `nonCommercial: true`. A compra
+da etiqueta continua sendo uma ação administrativa separada.
+
 ## Rotas
 
 | Método | Rota | Acesso |

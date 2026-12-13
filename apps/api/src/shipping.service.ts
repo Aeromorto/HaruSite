@@ -62,8 +62,9 @@ export class ShippingService {
       throw new BadRequestException("Produto repetido");
     const result: ShippableItem[] = [];
     for (const { slug, quantity } of input) {
-      const row = await this.db.first<Omit<ShippableItem, "quantity">>(
+      const row = await this.db.first<Omit<ShippableItem, "quantity"> & { verified: number }>(
         `SELECT p.slug,p.name,v.price_cents AS "priceCents",v.weight_g AS "weightG",
+         v.package_verified AS verified,
          v.width_cm AS "widthCm",v.height_cm AS "heightCm",v.length_cm AS "lengthCm"
          FROM products p JOIN variants v ON v.product_id=p.id
          WHERE p.slug=? AND p.active=1`,
@@ -74,6 +75,8 @@ export class ShippingService {
         throw new ServiceUnavailableException(
           `Produto sem peso ou medidas: ${slug}`,
         );
+      if (this.client.environment === "production" && !row.verified)
+        throw new ServiceUnavailableException(`Medidas de envio ainda não confirmadas: ${slug}`);
       result.push({ ...row, quantity });
     }
     return result;
@@ -139,9 +142,11 @@ export class ShippingService {
   async quote(cep: string, input: QuoteItem[]): Promise<ShippingQuote> {
     const rates = await this.detailed(cep, input);
     return {
-      rates: rates.map(({ serviceId, name, company, priceCents, minDays, maxDays }) => ({
-        serviceId, name, company, priceCents, minDays, maxDays,
-      })),
+      rates: rates
+        .filter(({ packages }) => this.client.environment !== "production" || packages.length === 1)
+        .map(({ serviceId, name, company, priceCents, minDays, maxDays }) => ({
+          serviceId, name, company, priceCents, minDays, maxDays,
+        })),
     };
   }
 }

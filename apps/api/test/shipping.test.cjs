@@ -151,3 +151,45 @@ test('webhook valida assinatura e não regride estado final', async () => {
   const r = await request(server).get('/api/shipments/haru-1').set('Authorization', 'Bearer ' + KEY).expect(200);
   assert.equal(r.body.status, 'delivered');
 });
+
+test('produção usa credenciais próprias, medidas confirmadas e nota fiscal do envio comercial', async (t) => {
+  t.after(() => {
+    process.env.MELHOR_ENVIO_ENV = 'sandbox';
+    for (const name of ['MELHOR_ENVIO_PRODUCTION_CLIENT_ID', 'MELHOR_ENVIO_PRODUCTION_CLIENT_SECRET',
+      'SHIP_FROM_STATE_REGISTER']) delete process.env[name];
+    process.env.SHIP_FROM_COMPANY_DOCUMENT = '';
+    db.exec("UPDATE variants SET package_verified=0 WHERE sku='HARU-ESCOVA'");
+  });
+  process.env.MELHOR_ENVIO_ENV = 'production';
+
+  await admin('/melhor-envio/connect').expect(503);
+  Object.assign(process.env, {
+    MELHOR_ENVIO_PRODUCTION_CLIENT_ID: '2',
+    MELHOR_ENVIO_PRODUCTION_CLIENT_SECRET: 'segredo-producao-teste',
+    SHIP_FROM_COMPANY_DOCUMENT: '0'.repeat(14),
+    SHIP_FROM_STATE_REGISTER: '123456789',
+  });
+  const connect = await admin('/melhor-envio/connect').expect(200);
+  const url = new URL(connect.body.url);
+  assert.equal(url.origin, 'https://melhorenvio.com.br');
+  assert.equal(url.searchParams.get('client_id'), '2');
+
+  db.prepare("INSERT INTO oauth_tokens VALUES('production',?,'r1',?)").run('prod', Date.now() + 30 * 86400000);
+  const missing = await quote('01001000').expect(503);
+  assert.match(missing.body.message, /ainda não confirmadas/);
+  assert.equal(calls.length, 0);
+
+  db.exec("UPDATE variants SET package_verified=1 WHERE sku='HARU-ESCOVA'");
+  handler = remote;
+  await quote('01001000').expect(200);
+  await admin('/shipments', order).expect(400);
+  const invoiceKey = '1'.repeat(44);
+  await admin('/shipments', { ...order, invoiceKey, nonCommercial: true }).expect(400);
+  await admin('/shipments', { ...order, invoiceKey }).expect(201);
+  const cart = calls.find(c => c.url.endsWith('/me/cart'));
+  assert.equal(new URL(cart.url).origin, 'https://melhorenvio.com.br');
+  assert.equal(cart.body.agency, undefined);
+  assert.equal(cart.body.from.state_register, '123456789');
+  assert.equal(cart.body.options.non_commercial, false);
+  assert.deepEqual(cart.body.options.invoice, { key: invoiceKey });
+});

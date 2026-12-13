@@ -30,7 +30,7 @@
   // Valores não secretos. Os secretos (ADMIN_KEY, MELHOR_ENVIO_CLIENT_SECRET...)
   // vão por: npx wrangler secret put NOME (local: arquivo .dev.vars).
   "vars": {
-    "WEB_ORIGIN": "http://localhost:3000",
+    "WEB_ORIGIN": "http://localhost:3000,https://harunaturais.com.br,https://www.harunaturais.com.br",
     "COOKIE_SECURE": "true",
     "CLIENT_IP_HEADER": "cf-connecting-ip",
     "MELHOR_ENVIO_ENV": "sandbox",
