@@ -9,10 +9,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ProductShape } from "@/app/_data/products";
+import { PRODUCTS, type ProductShape } from "@/app/_data/products";
+import { track } from "@/app/_lib/trackClient";
 
 export interface CartLine {
   slug: string;
+  id: ProductShape["id"];
   price: number;
   image: string;
   qty: number;
@@ -54,6 +56,7 @@ interface CartContextValue {
   decrease: (slug: string) => void;
   openCart: () => void;
   openCheckout: (product?: ProductShape) => void;
+  clear: () => void;
 }
 
 const KEY_CART = "haru-cart";
@@ -83,23 +86,23 @@ function loadCart(): CartLine[] {
     const raw = window.localStorage.getItem(KEY_CART);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return (parsed as CartLine[])
-        .filter(
-          (line) =>
-            line &&
-            typeof line.slug === "string" &&
-            Number.isFinite(line.price) &&
-            Number.isInteger(line.qty) &&
-            line.qty > 0,
-        )
-        .map((line) => ({
-          slug: line.slug,
-          price: line.price,
-          image: line.image,
-          qty: Math.min(line.qty, 9),
-        }));
+    if (!Array.isArray(parsed)) return [];
+    const rows: CartLine[] = [];
+    for (const line of parsed as CartLine[]) {
+      if (!line || typeof line.slug !== "string") continue;
+      const product = PRODUCTS.find((item) => item.slug === line.slug);
+      if (!product) continue;
+      const qty = Math.floor(Number(line.qty) || 0);
+      if (qty < 1) continue;
+      rows.push({
+        slug: product.slug,
+        id: product.id,
+        price: product.price,
+        image: product.gallery[0],
+        qty: Math.min(qty, 9),
+      });
     }
+    return rows;
   } catch {
     /* storage bloqueado */
   }
@@ -124,11 +127,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<"cart" | "check">("cart");
   const [step, setStep] = useState<CheckoutStep>("email");
   const [checkData, setCheckData] = useState<CheckoutData>(DEFAULT_CHECK);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(loadCart());
     setCheckData(loadCheck());
+    setReady(true);
   }, []);
 
   // Sincroniza abas
@@ -145,12 +150,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     try {
       window.localStorage.setItem(KEY_CART, JSON.stringify(items));
     } catch {
       /* ignore */
     }
-  }, [items]);
+    track({
+      kind: "cart",
+      cart: items.map((line) => ({ id: line.id, slug: line.slug, qty: line.qty })),
+    });
+  }, [items, ready]);
 
   useEffect(() => {
     try {
@@ -178,6 +188,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...prev,
         {
           slug: product.slug,
+          id: product.id,
           price: product.price,
           image: product.gallery[0],
           qty: 1,
@@ -196,6 +207,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         l.slug === slug ? { ...l, qty: Math.min(l.qty + 1, 9) } : l,
       ),
     );
+  }, []);
+
+  const clear = useCallback(() => {
+    setItems([]);
   }, []);
 
   const decrease = useCallback((slug: string) => {
@@ -256,6 +271,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       decrease,
       openCart,
       openCheckout,
+      clear,
     }),
     [
       items,
@@ -272,6 +288,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       decrease,
       openCart,
       openCheckout,
+      clear,
     ],
   );
 

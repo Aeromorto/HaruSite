@@ -1,5 +1,23 @@
 # Changelog
 
+## 6.7.1 — 2026-12-11
+
+- A foto escolhida na galeria fica por cima ao voltar.
+- `/products/suporte` abre a loja (`/#loja`).
+- A estimativa de frete da Casa volta ao fator da V6.2. O frete continua fora da cobrança.
+- Cupom com centavos no formato `R$ 194,40`. Preços cheios seguem `R$ 48`.
+- O resumo do admin usa a grade própria. Visita ao painel não conta como sessão da loja.
+- Cesta com pagamento só pendente continua na lista de abandono.
+- Pedido pago é gravado de novo se o banco falhar, e o webhook pode criar a linha que faltou.
+- WhatsApp com pelo menos 10 dígitos também é exigido no servidor.
+
+## 6.7.0 — 2026-12-11
+
+- Versão candidata a final. O visual volta ao da V6.2 estática: sem Tailwind e sem daisyUI.
+- Cabeçalho some na floresta e volta na coleção. A loja abre com a floresta já fora da tela.
+- Nomes Par e Casa. Slogan da floresta: "Higiene feita de matéria."
+- As pastas `v2`–`v6.2`, `apps/` e `packages/` continuam no repositório.
+
 ## 6.1.0 — 2026-10-13
 
 - O site passa a ser um único aplicativo Next.js (App Router), com daisyUI,

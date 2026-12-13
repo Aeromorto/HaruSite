@@ -8,6 +8,7 @@ import { asset } from "@/app/_lib/assets";
  */
 export interface ProductShape {
   slug: string;
+  id: "p1" | "p2" | "p3" | "p4";
   prefix: "p1" | "p2" | "p3" | "p4";
   price: number;
   /** Peso relativo usado no frete (mesmo `data-weight` do site antigo). */
@@ -26,6 +27,7 @@ export interface SpecShape {
 export const PRODUCTS: ProductShape[] = [
   {
     slug: "escova",
+    id: "p1",
     prefix: "p1",
     price: 48,
     weight: 1,
@@ -38,18 +40,15 @@ export const PRODUCTS: ProductShape[] = [
   },
   {
     slug: "kit",
+    id: "p2",
     prefix: "p2",
     price: 86,
     weight: 2,
-    gallery: [
-      asset("/background/product-kit.jpg"),
-      asset("/background/product-kit-2.jpg"),
-      asset("/background/product-kit-3.jpg"),
-      asset("/background/product-kit-4.jpg"),
-    ],
+    gallery: [asset("/background/product-kit.jpg")],
   },
   {
     slug: "kit-quatro",
+    id: "p4",
     prefix: "p4",
     price: 168,
     weight: 4,
@@ -67,6 +66,7 @@ export const ALL_PRODUCTS: ProductShape[] = [
   ...PRODUCTS,
   {
     slug: "suporte",
+    id: "p3",
     prefix: "p3",
     price: 62,
     weight: 3,

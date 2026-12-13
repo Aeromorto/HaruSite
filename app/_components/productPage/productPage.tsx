@@ -1,20 +1,22 @@
 "use client";
 
-import { useState, useRef, type MouseEvent, type TouchEvent } from "react";
+import { useEffect, useState, useRef, type MouseEvent, type TouchEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, QrCode, CreditCard, ShieldCheck } from "lucide-react";
 import { useCart } from "../cart/cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
+import { track } from "@/app/_lib/trackClient";
 import Shipping from "../shipping/shipping";
 import { SPECS, type ProductShape } from "@/app/_data/products";
 
-interface ProductPageProps {
+export default function ProductPage({
+  product,
+  collection,
+}: {
   product: ProductShape;
   collection: ProductShape[];
-}
-
-export default function ProductPage({ product, collection }: ProductPageProps) {
+}) {
   const [active, setActive] = useState(0);
   const [isFading, setIsFading] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -26,9 +28,12 @@ export default function ProductPage({ product, collection }: ProductPageProps) {
   const { add, openCart, openCheckout } = useCart();
   const { t } = useI18n();
 
-  const others = collection.filter((p) => p.slug !== product.slug && p.slug !== "suporte");
   const specs = SPECS[product.slug] ?? [];
+  const others = collection.filter((p) => p.slug !== product.slug && p.slug !== "suporte");
 
+  useEffect(() => {
+    track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
+  }, [product.id, product.slug]);
   const handleThumbClick = (index: number) => {
     if (index === active) return;
     setIsFading(true);

@@ -5,6 +5,7 @@ import { I18nProvider } from "./_lib/i18n";
 import { CartProvider } from "./_components/cart/cartContext";
 import SkipLink from "./_components/skipLink/skipLink";
 import RevealObserver from "./_components/motion/revealObserver";
+import VisitBeacon from "./_components/analytics/visitBeacon";
 import { asset } from "./_lib/assets";
 
 export const metadata: Metadata = {
@@ -12,8 +13,10 @@ export const metadata: Metadata = {
   description:
     "HARU. Higiene feita de matéria, não de plástico — bambu e crina de cavalo.",
   icons: [
-    { rel: "icon", url: asset("/logos/favicon.png"), type: "image/png" },
-    { rel: "apple-touch-icon", url: asset("/logos/favicon.png") },
+    { rel: "icon", url: asset("/logos/favicon-32.png"), sizes: "32x32", type: "image/png" },
+    { rel: "icon", url: asset("/logos/favicon-48.png"), sizes: "48x48", type: "image/png" },
+    { rel: "icon", url: asset("/logos/favicon.png"), sizes: "512x512", type: "image/png" },
+    { rel: "apple-touch-icon", url: asset("/logos/apple-touch.png") },
   ],
 };
 
@@ -28,15 +31,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   // `data-theme`/`data-lang` no <html> antes da hidratação, então esses
   // atributos não batem com o HTML gerado pelo servidor.
   return (
-    <html
-      lang="pt-BR"
-      className={`h-full antialiased bg-ivory`}
-      suppressHydrationWarning
-    >
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <meta name="darkreader-lock" />
+        <meta name="color-scheme" content="light only" />
+      </head>
       <body>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
         <I18nProvider>
           <CartProvider>
+            <VisitBeacon />
             <SkipLink />
             <RevealObserver />
             <SmoothScroll>{children}</SmoothScroll>

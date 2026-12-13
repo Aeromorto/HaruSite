@@ -1,54 +1,82 @@
-# HARU
+# HARU — V6.7
 
-Higiene feita de matéria, não de plástico — bambu e crina de cavalo.
+Higiene feita de matéria.
 
-O site é um único aplicativo **Next.js** (App Router), com **daisyUI**,
-**Tailwind CSS 4**, **Lenis** (rolagem suave) e **GSAP** (transição do herói).
-Ele reúne o conteúdo e o comportamento da versão estática V6.0: coleção,
-cesta que persiste entre páginas, seletor de tema (claro/kraft), seletor de
-idioma (pt/en), a seção **Cartas**, os canais de contato e o cálculo de frete
-por CEP.
+Esta tag (`v6.7`, branch `migracao-nextjs-admin`) é o aplicativo **Next.js** (App Router, **Lenis** e **GSAP**) com o visual e o comportamento da V6.2 estática. Tailwind e daisyUI não entram nesta versão. À venda: escova de bambu (R$ 48), Par (R$ 86) e Casa (R$ 168). O suporte de pedra saiu de venda; `/products/suporte` volta para a coleção.
+
+O site deixa de ser um export estático. O painel, os pedidos e o Mercado Pago precisam de um processo Node.
 
 ## Requisitos
 
-- Node.js 20.9 ou superior (o projeto usa Next.js 16).
+- Node.js 20.9 ou superior. Nesta máquina: Node 26 LTS.
+- npm.
 
-## Desenvolvimento
+## Instalar e rodar
 
 ```bash
 npm install
+copy .env.example .env
 npm run dev
 ```
 
 Abra `http://localhost:3000`.
 
-## Build de produção
+`npm run dev` cria o banco SQLite (`prisma db push`) e sobe o Next. O arquivo `prisma/dev.db` não entra no Git.
+
+## Admin
+
+`http://localhost:3000/admin`
+
+A senha é `ADMIN_PASSWORD` no `.env`. Sem `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET`, o login responde 503.
+
+O painel mostra:
+
+- pedidos, com e-mail, WhatsApp, endereço, itens, status de pagamento e de envio
+- totais por status, com filtro (pendente, em análise, aprovado, recusado, cancelado, estornado)
+- sessões que abriram o site, cestas com produto e sem compra, e quem viu produto sem comprar
+
+## Variáveis de ambiente
+
+| Variável | Para quê |
+| --- | --- |
+| `DATABASE_URL` | Banco. Local: `file:./dev.db` (SQLite). |
+| `ADMIN_PASSWORD` | Senha do `/admin`. |
+| `ADMIN_SESSION_SECRET` | Assina o cookie da sessão. |
+| `MP_PUBLIC_KEY` | Chave pública do Mercado Pago. |
+| `MP_ACCESS_TOKEN` | Token do servidor. Nunca no navegador nem no Git. |
+| `MP_MODE` | `test` ou `live`. |
+| `MP_PUBLIC_BASE` | URL `https` pública, só para o webhook. |
+
+Chave que começa com `TEST-` fica em teste mesmo com `MP_MODE=live`. Cobrança real só acontece com chave de produção e `MP_MODE=live`. Sem chave, a loja e o admin abrem; o pagamento responde que a credencial falta. O cupom `HARU10` (10%) só vale em teste.
+
+O preço cobrado é o do catálogo no servidor (`p1` 4800, `p2` 8600, `p4` 16800 centavos). O valor que o navegador manda é ignorado.
+
+## Banco
+
+SQLite via Prisma, no arquivo local. É o caminho mais simples para desenvolver nesta máquina, sem instalar PostgreSQL. O schema está em `prisma/schema.prisma`. Para um servidor sempre ligado, troque o `provider` para `postgresql` e aponte `DATABASE_URL` para esse banco. As tabelas são `Order` e `Visit`.
+
+## O que este branch guarda do repositório do Arthur
+
+As pastas antigas continuam no branch, para um merge não apagá-las:
+
+- `v2`, `v3`, `v4`, `v5`, `v5.5`, `v5.8`, `v6.0` — versões estáticas
+- `v6.2` — foto do site estático que estava na raiz do Git
+- `apps/` e `packages/` — a migração NestJS/PostgreSQL anterior, não usada por este app
+
+A loja que roda é a da raiz (`app/`), não o `apps/`.
+
+## Build
 
 ```bash
 npm run build
+npm run start
 ```
 
-O site é exportado como estático (`output: "export"`) para a pasta `out/`,
-pronto para o GitHub Pages. Quando o site for servido de um sub-caminho
-(`https://<usuário>.github.io/<repositório>/`), o build recebe
-`NEXT_PUBLIC_BASE_PATH=/<repositório>` — o fluxo em
-`.github/workflows/nextjs.yml` cuida disso.
+O GitHub Pages não executa este processo. O fluxo em `.github/workflows/nextjs.yml` só confere o build.
 
-## Estrutura
+## O que ainda falta
 
-- `app/` — rotas e componentes (App Router).
-  - `app/page.tsx` — página principal.
-  - `app/(site)/` — páginas internas: coleção, ensaio (matéria), notas de uso,
-    privacidade e termos.
-  - `app/_components/` — herói, cabeçalho, rodapé, cesta, produto, frete,
-    idioma, tema, cartas e contato.
-  - `app/_lib/i18n.tsx` — provedor de idioma (`pt`/`en`).
-  - `app/_data/translations.json` — todos os textos, nos dois idiomas.
-  - `app/_data/products.ts` — catálogo (preço, galeria, peso).
-- `public/` — imagens e logotipos.
-
-## Idiomas
-
-O idioma segue, nesta ordem: `?lang=`, o que estiver salvo em
-`haru-lang` e o idioma do navegador. O padrão é português. O tema segue a
-mesma lógica com `haru-theme` e `prefers-color-scheme`.
+- Hospedagem Node com HTTPS (o domínio `harunaturais.com.br` ainda não aponta para um servidor).
+- Chaves de produção do Mercado Pago e `MP_PUBLIC_BASE`.
+- Número de WhatsApp no bloco de contato da home (o checkout já pede o WhatsApp de quem compra).
+- Nota fiscal.

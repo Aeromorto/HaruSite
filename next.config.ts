@@ -8,11 +8,9 @@ const basePath = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
   basePath,
-  output: 'export',
-  // GitHub Pages only serves directory indexes, so /products/kit has to exist as
-  // /products/kit/index.html. Without this the export writes kit.html and every
-  // clean URL 404s.
-  trailingSlash: true,
+  // The public site used to be a static export for GitHub Pages. The admin
+  // panel, order database and Mercado Pago routes need a Node server, so the
+  // default build is a server (`npm run dev` / `npm run start`).
   images: {
     unoptimized: true
   },

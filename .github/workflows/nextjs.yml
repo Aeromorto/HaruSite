@@ -1,5 +1,6 @@
-# Builds the Next.js app in this repository and deploys it to GitHub Pages.
-name: Deploy Next.js site to Pages
+# Confere se o app Next sobe. O admin, o banco e o Mercado Pago precisam de
+# um processo Node, então este fluxo não publica mais em GitHub Pages.
+name: Build Next.js server
 
 on:
   push:
@@ -47,14 +48,6 @@ jobs:
         with:
           node-version: "24"
           cache: ${{ steps.detect-package-manager.outputs.manager }}
-      - name: Setup Pages
-        id: pages
-        uses: actions/configure-pages@v5
-        # `static_site_generator: next` is intentionally omitted: it only knows
-        # how to patch next.config.js|cjs|mjs, so with next.config.ts it would
-        # generate a next.config.js that shadows it and silently take over the
-        # configuration. The base path is passed to the build as an env var
-        # instead (see the "Build with Next.js" step and next.config.ts).
       - name: Restore cache
         uses: actions/cache@v4
         with:
@@ -68,23 +61,4 @@ jobs:
       - name: Install dependencies
         run: ${{ steps.detect-package-manager.outputs.manager }} ${{ steps.detect-package-manager.outputs.command }}
       - name: Build with Next.js
-        run: ${{ steps.detect-package-manager.outputs.runner }} next build
-        env:
-          # e.g. /HaruSite, or empty when a custom domain serves the site from the root
-          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./out
-
-  # Deployment job
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+        run: npm run build
