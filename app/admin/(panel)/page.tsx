@@ -1,22 +1,12 @@
 import Link from "next/link";
-import { prisma } from "@/app/_lib/db";
 import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
-  const [orders, visits] = await Promise.all([
-    prisma.order.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.visit.findMany({ where: { kind: "visit" }, distinct: ["sessionId"], select: { sessionId: true } }),
-  ]);
   const byPayment = new Map<string, number>();
   const byShipping = new Map<string, number>();
-  let cents = 0;
-  for (const order of orders) {
-    byPayment.set(order.paymentStatus, (byPayment.get(order.paymentStatus) || 0) + 1);
-    byShipping.set(order.shippingStatus, (byShipping.get(order.shippingStatus) || 0) + 1);
-    if (order.paymentStatus === "approved" || order.paymentStatus === "authorized") cents += order.totalCents;
-  }
+  const cents = 0;
 
   return (
     <>
@@ -24,7 +14,7 @@ export default async function AdminHome() {
       <section className="admin-cards">
         <article className="border border-black/10 p-4">
           <p className="text-sm">Pedidos</p>
-          <p className="text-3xl">{orders.length}</p>
+          <p className="text-3xl">0</p>
         </article>
         <article className="border border-black/10 p-4">
           <p className="text-sm">Aprovado</p>
@@ -32,7 +22,7 @@ export default async function AdminHome() {
         </article>
         <article className="border border-black/10 p-4">
           <p className="text-sm">Sessões que abriram o site</p>
-          <p className="text-3xl">{visits.length}</p>
+          <p className="text-3xl">0</p>
         </article>
       </section>
       <section className="admin-split">

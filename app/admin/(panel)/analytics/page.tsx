@@ -1,4 +1,3 @@
-import { prisma } from "@/app/_lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -10,18 +9,35 @@ interface CartLine {
   qty?: number;
 }
 
+interface OrderSummary {
+  sessionId: string;
+  paymentStatus: string;
+  email: string;
+  whatsapp: string;
+}
+
+interface ContactSummary {
+  sessionId: string;
+  email: string;
+  whatsapp: string;
+}
+
+interface CartSnapshot {
+  sessionId: string;
+  cartJson: string;
+}
+
+interface ViewEvent {
+  sessionId: string;
+  productId: string;
+}
+
 export default async function AnalyticsPage() {
-  const [visits, views, carts, orders, contacts] = await Promise.all([
-    prisma.visit.findMany({ where: { kind: "visit" }, distinct: ["sessionId"], select: { sessionId: true } }),
-    prisma.visit.findMany({ where: { kind: "product_view" }, orderBy: { createdAt: "desc" }, take: 5000 }),
-    prisma.visit.findMany({ where: { kind: "cart" }, orderBy: { createdAt: "desc" }, take: 5000 }),
-    prisma.order.findMany({ select: { sessionId: true, paymentStatus: true, email: true, whatsapp: true } }),
-    prisma.visit.findMany({
-      where: { OR: [{ email: { not: "" } }, { whatsapp: { not: "" } }] },
-      orderBy: { createdAt: "desc" },
-      take: 5000,
-    }),
-  ]);
+  const orders: OrderSummary[] = [];
+  const contacts: ContactSummary[] = [];
+  const carts: CartSnapshot[] = [];
+  const views: ViewEvent[] = [];
+  const visits: unknown[] = [];
 
   const bought = new Set(
     orders.filter((order) => order.sessionId && BOUGHT.has(order.paymentStatus)).map((order) => order.sessionId),

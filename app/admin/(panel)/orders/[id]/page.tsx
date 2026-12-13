@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/app/_lib/db";
 import ShippingForm from "../../../_components/shippingForm";
 import { PAYMENT_LABEL, brl } from "../../../_components/adminChrome";
 
@@ -25,9 +24,25 @@ interface Address {
   whatsapp?: string;
 }
 
+interface OrderRecord {
+  id: string;
+  reference: string;
+  paymentStatus: string;
+  statusDetail: string;
+  live: boolean;
+  itemsJson: string;
+  addressJson: string;
+  name: string;
+  email: string;
+  whatsapp: string;
+  totalCents: number;
+  shippingStatus: string;
+}
+
 export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const order = await prisma.order.findUnique({ where: { id } });
+  void id;
+  const order = null as OrderRecord | null;
   if (!order) notFound();
   const items = JSON.parse(order.itemsJson) as Line[];
   const address = JSON.parse(order.addressJson) as Address;

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/app/_lib/db";
 import { credentialState, mpPaymentUrl, mpRequest, webhookTrusted } from "@/app/_lib/pay";
 
 function paymentIdFrom(request: Request, data: Record<string, unknown>) {
@@ -29,38 +28,6 @@ async function sync(request: Request, data: Record<string, unknown>) {
     const payment = await mpRequest("GET", mpPaymentUrl(paymentId), state.token);
     const reference = String(payment.external_reference || "");
     if (!reference.startsWith("haru-")) return NextResponse.json({ ok: true });
-    const status = {
-      paymentId,
-      paymentStatus: String(payment.status || ""),
-      statusDetail: String(payment.status_detail || ""),
-    };
-    const updated = await prisma.order.updateMany({
-      where: { OR: [{ paymentId }, { reference }] },
-      data: status,
-    });
-    if (updated.count === 0) {
-      const payer = payment.payer && typeof payment.payer === "object" ? (payment.payer as { email?: string }) : {};
-      const info = payment.additional_info && typeof payment.additional_info === "object"
-        ? (payment.additional_info as { items?: unknown })
-        : {};
-      const amount = Number(payment.transaction_amount);
-      await prisma.order.create({
-        data: {
-          reference,
-          paymentId,
-          email: String(payer.email || "").toLowerCase(),
-          addressJson: "{}",
-          itemsJson: JSON.stringify(Array.isArray(info.items) ? info.items : []),
-          totalCents: Number.isFinite(amount) ? Math.round(amount * 100) : 0,
-          paymentStatus: status.paymentStatus,
-          statusDetail: status.statusDetail,
-          live: state.live,
-        },
-      }).catch(() => prisma.order.updateMany({
-        where: { reference },
-        data: status,
-      }));
-    }
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }

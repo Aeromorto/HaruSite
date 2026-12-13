@@ -21,8 +21,6 @@ npm run dev
 
 Abra `http://localhost:3000`.
 
-`npm run dev` cria o banco SQLite (`prisma db push`) e sobe o Next. O arquivo `prisma/dev.db` não entra no Git.
-
 ## Admin
 
 `http://localhost:3000/admin`
@@ -39,7 +37,6 @@ O painel mostra:
 
 | Variável | Para quê |
 | --- | --- |
-| `DATABASE_URL` | Banco. Local: `file:./dev.db` (SQLite). |
 | `ADMIN_PASSWORD` | Senha do `/admin`. |
 | `ADMIN_SESSION_SECRET` | Assina o cookie da sessão. |
 | `MP_PUBLIC_KEY` | Chave pública do Mercado Pago. |
@@ -50,10 +47,6 @@ O painel mostra:
 Chave que começa com `TEST-` fica em teste mesmo com `MP_MODE=live`. Cobrança real só acontece com chave de produção e `MP_MODE=live`. Sem chave, a loja e o admin abrem; o pagamento responde que a credencial falta. O cupom `HARU10` (10%) só vale em teste.
 
 O preço cobrado é o do catálogo no servidor (`p1` 4800, `p2` 8600, `p4` 16800 centavos). O valor que o navegador manda é ignorado.
-
-## Banco
-
-SQLite via Prisma, no arquivo local. É o caminho mais simples para desenvolver nesta máquina, sem instalar PostgreSQL. O schema está em `prisma/schema.prisma`. Para um servidor sempre ligado, troque o `provider` para `postgresql` e aponte `DATABASE_URL` para esse banco. As tabelas são `Order` e `Visit`.
 
 ## O que este branch guarda do repositório do Arthur
 

@@ -1,8 +1,18 @@
 import Link from "next/link";
-import { prisma } from "@/app/_lib/db";
 import { PAYMENT_FILTERS, PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
+
+interface OrderListItem {
+  id: string;
+  createdAt: Date;
+  name: string;
+  email: string;
+  whatsapp: string;
+  totalCents: number;
+  paymentStatus: string;
+  shippingStatus: string;
+}
 
 export default async function OrdersPage({
   searchParams,
@@ -11,10 +21,7 @@ export default async function OrdersPage({
 }) {
   const { status } = await searchParams;
   const current = status && PAYMENT_FILTERS.includes(status) ? status : "";
-  const orders = await prisma.order.findMany({
-    where: current ? { paymentStatus: current } : undefined,
-    orderBy: { createdAt: "desc" },
-  });
+  const orders: OrderListItem[] = [];
 
   return (
     <>
