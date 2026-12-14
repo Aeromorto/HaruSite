@@ -20,24 +20,6 @@ export interface CartLine {
   qty: number;
 }
 
-export type CheckoutStep = "email" | "code" | "address" | "pay" | "done";
-
-export interface CheckoutData {
-  email: string;
-  code: string;
-  verified: boolean;
-  cep: string;
-  street: string;
-  number: string;
-  complement: string;
-  district: string;
-  city: string;
-  uf: string;
-  service: "pac" | "sedex";
-  shippingPrice: number;
-  method: "pix" | "apple" | "card" | "boleto";
-}
-
 interface CartContextValue {
   items: CartLine[];
   count: number;
@@ -46,10 +28,6 @@ interface CartContextValue {
   setIsOpen: (open: boolean) => void;
   view: "cart" | "check";
   setView: (view: "cart" | "check") => void;
-  step: CheckoutStep;
-  setStep: (step: CheckoutStep) => void;
-  checkData: CheckoutData;
-  updateCheckData: (patch: Partial<CheckoutData>) => void;
   add: (product: ProductShape) => void;
   remove: (slug: string) => void;
   increase: (slug: string) => void;
@@ -60,23 +38,6 @@ interface CartContextValue {
 }
 
 const KEY_CART = "haru-cart";
-const KEY_CHECK = "haru-checkout";
-
-const DEFAULT_CHECK: CheckoutData = {
-  email: "",
-  code: "",
-  verified: false,
-  cep: "",
-  street: "",
-  number: "",
-  complement: "",
-  district: "",
-  city: "",
-  uf: "",
-  service: "pac",
-  shippingPrice: 0,
-  method: "pix",
-};
 
 const CartContext = createContext<CartContextValue | null>(null);
 
@@ -109,41 +70,22 @@ function loadCart(): CartLine[] {
   return [];
 }
 
-function loadCheck(): CheckoutData {
-  if (typeof window === "undefined") return DEFAULT_CHECK;
-  try {
-    const raw = window.localStorage.getItem(KEY_CHECK);
-    if (!raw) return DEFAULT_CHECK;
-    const parsed = JSON.parse(raw);
-    return { ...DEFAULT_CHECK, ...parsed };
-  } catch {
-    return DEFAULT_CHECK;
-  }
-}
-
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [view, setView] = useState<"cart" | "check">("cart");
-  const [step, setStep] = useState<CheckoutStep>("email");
-  const [checkData, setCheckData] = useState<CheckoutData>(DEFAULT_CHECK);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(loadCart());
-    setCheckData(loadCheck());
     setReady(true);
   }, []);
 
   // Sincroniza abas
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === KEY_CART) {
-        setItems(loadCart());
-      } else if (event.key === KEY_CHECK) {
-        setCheckData(loadCheck());
-      }
+      if (event.key === KEY_CART) setItems(loadCart());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -161,18 +103,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       cart: items.map((line) => ({ id: line.id, slug: line.slug, qty: line.qty })),
     });
   }, [items, ready]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(KEY_CHECK, JSON.stringify(checkData));
-    } catch {
-      /* ignore */
-    }
-  }, [checkData]);
-
-  const updateCheckData = useCallback((patch: Partial<CheckoutData>) => {
-    setCheckData((prev) => ({ ...prev, ...patch }));
-  }, []);
 
   const add = useCallback((product: ProductShape) => {
     setItems((prev) => {
@@ -228,20 +158,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const openCheckout = useCallback(
     (product?: ProductShape) => {
-      if (product) {
-        add(product);
-      }
+      if (product) add(product);
       setView("check");
-      if (checkData.verified && checkData.email) {
-        setStep("address");
-      } else if (checkData.email) {
-        setStep("code");
-      } else {
-        setStep("email");
-      }
       setIsOpen(true);
     },
-    [add, checkData.email, checkData.verified],
+    [add],
   );
 
   const { count, total } = useMemo(
@@ -261,10 +182,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setIsOpen,
       view,
       setView,
-      step,
-      setStep,
-      checkData,
-      updateCheckData,
       add,
       remove,
       increase,
@@ -279,9 +196,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       total,
       isOpen,
       view,
-      step,
-      checkData,
-      updateCheckData,
       add,
       remove,
       increase,

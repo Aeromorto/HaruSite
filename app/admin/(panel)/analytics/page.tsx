@@ -1,3 +1,9 @@
+import {
+  countVisitSessions,
+  listContactVisits,
+  listOrderSummaries,
+  listVisitsByKind,
+} from "@/app/_lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -9,35 +15,14 @@ interface CartLine {
   qty?: number;
 }
 
-interface OrderSummary {
-  sessionId: string;
-  paymentStatus: string;
-  email: string;
-  whatsapp: string;
-}
-
-interface ContactSummary {
-  sessionId: string;
-  email: string;
-  whatsapp: string;
-}
-
-interface CartSnapshot {
-  sessionId: string;
-  cartJson: string;
-}
-
-interface ViewEvent {
-  sessionId: string;
-  productId: string;
-}
-
 export default async function AnalyticsPage() {
-  const orders: OrderSummary[] = [];
-  const contacts: ContactSummary[] = [];
-  const carts: CartSnapshot[] = [];
-  const views: ViewEvent[] = [];
-  const visits: unknown[] = [];
+  const [visitCount, views, carts, orders, contacts] = await Promise.all([
+    countVisitSessions(),
+    listVisitsByKind("product_view"),
+    listVisitsByKind("cart"),
+    listOrderSummaries(),
+    listContactVisits(),
+  ]);
 
   const bought = new Set(
     orders.filter((order) => order.sessionId && BOUGHT.has(order.paymentStatus)).map((order) => order.sessionId),
@@ -81,7 +66,7 @@ export default async function AnalyticsPage() {
       <section className="admin-cards">
         <article className="border border-black/10 p-4">
           <p className="text-sm">Sessões no site</p>
-          <p className="text-3xl">{visits.length}</p>
+          <p className="text-3xl">{visitCount}</p>
         </article>
         <article className="border border-black/10 p-4">
           <p className="text-sm">Cestas sem compra</p>

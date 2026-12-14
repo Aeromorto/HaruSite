@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { credentialState, mpPaymentUrl, mpRequest, webhookTrusted } from "@/app/_lib/pay";
+import { reconcilePayment } from "@/app/_lib/orderReconcile";
 
 function paymentIdFrom(request: Request, data: Record<string, unknown>) {
   const url = new URL(request.url);
@@ -26,8 +27,7 @@ async function sync(request: Request, data: Record<string, unknown>) {
   if (!state.token) return NextResponse.json({ ok: true });
   try {
     const payment = await mpRequest("GET", mpPaymentUrl(paymentId), state.token);
-    const reference = String(payment.external_reference || "");
-    if (!reference.startsWith("haru-")) return NextResponse.json({ ok: true });
+    await reconcilePayment(payment);
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }

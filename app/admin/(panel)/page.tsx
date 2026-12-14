@@ -1,12 +1,21 @@
 import Link from "next/link";
+import { countVisitSessions, listOrders } from "@/app/_lib/store";
 import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
+  const [orders, visitCount] = await Promise.all([listOrders(), countVisitSessions()]);
   const byPayment = new Map<string, number>();
   const byShipping = new Map<string, number>();
-  const cents = 0;
+  let cents = 0;
+  for (const order of orders) {
+    byPayment.set(order.paymentStatus, (byPayment.get(order.paymentStatus) || 0) + 1);
+    byShipping.set(order.shippingStatus, (byShipping.get(order.shippingStatus) || 0) + 1);
+    if (order.paymentStatus === "approved" || order.paymentStatus === "authorized") {
+      cents += order.totalCents;
+    }
+  }
 
   return (
     <>
@@ -14,7 +23,7 @@ export default async function AdminHome() {
       <section className="admin-cards">
         <article className="border border-black/10 p-4">
           <p className="text-sm">Pedidos</p>
-          <p className="text-3xl">0</p>
+          <p className="text-3xl">{orders.length}</p>
         </article>
         <article className="border border-black/10 p-4">
           <p className="text-sm">Aprovado</p>
@@ -22,7 +31,7 @@ export default async function AdminHome() {
         </article>
         <article className="border border-black/10 p-4">
           <p className="text-sm">Sessões que abriram o site</p>
-          <p className="text-3xl">0</p>
+          <p className="text-3xl">{visitCount}</p>
         </article>
       </section>
       <section className="admin-split">

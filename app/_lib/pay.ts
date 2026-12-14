@@ -37,6 +37,8 @@ export interface Quote {
   lines: QuotedLine[];
   subtotal: number;
   discount: number;
+  shipping: number;
+  shipping_cents: number;
   total: number;
   total_cents: number;
   coupon: {
@@ -89,8 +91,14 @@ export function credentialState() {
   return { ok: false, error: "confirm_live", live: false, token: "", publicKey, publicBase: "" };
 }
 
-export function quoteOrder(items: unknown, couponCode: string, live = false): Quote {
+export function quoteOrder(
+  items: unknown,
+  couponCode: string,
+  live = false,
+  shippingCents = 0,
+): Quote {
   if (!Array.isArray(items) || items.length === 0) throw new PayError("empty");
+  if (!Number.isInteger(shippingCents) || shippingCents < 0) throw new PayError("shipping");
   const qtyById: Record<string, number> = {};
   for (const raw of items) {
     if (!raw || typeof raw !== "object") throw new PayError("unknown");
@@ -120,13 +128,15 @@ export function quoteOrder(items: unknown, couponCode: string, live = false): Qu
     discount = Math.floor((sub * 10) / 100);
     coupon = { ok: true, code, type: "percent", value: 10, amount: centsAmount(discount) };
   }
-  const total = sub - discount;
+  const total = sub - discount + shippingCents;
   if (total < 100) throw new PayError("min");
   const description = lines.map((line) => `${line.title} x${line.quantity}`).join(", ");
   return {
     lines,
     subtotal: centsAmount(sub),
     discount: centsAmount(discount),
+    shipping: centsAmount(shippingCents),
+    shipping_cents: shippingCents,
     total: centsAmount(total),
     total_cents: total,
     coupon,
@@ -245,6 +255,15 @@ export function paymentBody(
   if (form.transaction_amount != null && moneyCents(form.transaction_amount) !== order.total_cents) {
     throw new PayError("amount_changed", 409);
   }
+  const infoItems = [...order.lines];
+  if (order.shipping_cents > 0) {
+    infoItems.push({
+      id: "shipping",
+      title: "Frete",
+      quantity: 1,
+      unit_price: centsAmount(order.shipping_cents),
+    });
+  }
   const body: Record<string, unknown> = {
     transaction_amount: centsAmount(order.total_cents),
     description: order.description,
@@ -253,7 +272,7 @@ export function paymentBody(
     external_reference: reference,
     payer: payerFrom(form, email, address),
     additional_info: {
-      items: order.lines,
+      items: infoItems,
       shipments: {
         receiver_address: {
           zip_code: address.cep,

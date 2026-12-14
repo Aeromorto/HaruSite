@@ -12,6 +12,9 @@ import {
   paymentBody,
   quoteOrder,
 } from "@/app/_lib/pay";
+import { errorBody, HttpError } from "@/app/_lib/http";
+import { createOrder } from "@/app/_lib/store";
+import { catalogQuoteItems, selectedShipping } from "@/app/_lib/shipping";
 
 export async function POST(request: Request) {
   if (!originOk(request)) {
@@ -28,7 +31,6 @@ export async function POST(request: Request) {
   const reference = `haru-${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
   const notice = state.publicBase ? `${state.publicBase}/api/pay/webhook` : "";
   try {
-    const order = quoteOrder(data.items, String(data.coupon || ""), state.live);
     const address = cleanAddress({
       ...(data.address && typeof data.address === "object" ? data.address : {}),
       whatsapp: data.whatsapp,
@@ -37,7 +39,31 @@ export async function POST(request: Request) {
       address.whatsapp = String(data.whatsapp || "").replace(/\D/g, "").slice(0, 15);
     }
     if (!addressReady(address)) throw new PayError("address");
-    const form = data.formData && typeof data.formData === "object" ? (data.formData as Record<string, unknown>) : {};
+
+    // O frete é recotado aqui. O preço e o serviço vêm do CEP confirmado no
+    // endereço, nunca de um valor de frete enviado pelo navegador.
+    const shippingInput =
+      data.shipping && typeof data.shipping === "object"
+        ? (data.shipping as Record<string, unknown>)
+        : {};
+    const base = quoteOrder(data.items, String(data.coupon || ""), state.live);
+    const rate = await selectedShipping(
+      address.cep,
+      address.uf,
+      catalogQuoteItems(base.lines),
+      String(shippingInput.serviceId || ""),
+    );
+
+    const order = quoteOrder(
+      data.items,
+      String(data.coupon || ""),
+      state.live,
+      rate.priceCents,
+    );
+    const form =
+      data.formData && typeof data.formData === "object"
+        ? (data.formData as Record<string, unknown>)
+        : {};
     const body = paymentBody(form, order, String(data.email || ""), address, reference, notice);
     const payment = await mpRequest(
       "POST",
@@ -46,6 +72,35 @@ export async function POST(request: Request) {
       body,
       idempotencyKey(data.idempotencyKey),
     );
+    const paymentId = payment.id != null ? String(payment.id) : "";
+    const payer =
+      body.payer && typeof body.payer === "object"
+        ? (body.payer as { email?: string })
+        : {};
+    try {
+      await createOrder({
+        reference,
+        paymentId,
+        email: String(payer.email || data.email || "").toLowerCase(),
+        whatsapp: address.whatsapp,
+        name: address.name,
+        address,
+        items: order.lines,
+        subtotalCents: Math.round(order.subtotal * 100),
+        discountCents: Math.round(order.discount * 100),
+        shippingCents: order.shipping_cents,
+        shippingService: rate.serviceId,
+        shippingName: rate.company ? `${rate.company} ${rate.name}` : rate.name,
+        totalCents: order.total_cents,
+        paymentStatus: String(payment.status || "pending"),
+        statusDetail: String(payment.status_detail || ""),
+        live: state.live,
+        sessionId: String(data.sessionId || "").slice(0, 80),
+        coupon: order.coupon?.code || "",
+      });
+    } catch {
+      /* o pagamento já existe no Mercado Pago; o painel reconcilia pelo webhook */
+    }
     return NextResponse.json({
       ok: true,
       id: payment.id ?? null,
@@ -57,6 +112,9 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof PayError) {
       return NextResponse.json(payErrorBody(err), { status: err.status });
+    }
+    if (err instanceof HttpError) {
+      return NextResponse.json(errorBody(err), { status: err.status });
     }
     return NextResponse.json({ ok: false, error: "gateway" }, { status: 500 });
   }

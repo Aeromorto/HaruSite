@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../cart/cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
 import { sessionId, track } from "@/app/_lib/trackClient";
+import { quoteFrete, type FreteRate } from "@/app/_lib/frete";
 
 interface AddressForm {
   name: string;
@@ -46,6 +47,14 @@ declare global {
   }
 }
 
+interface QuoteSummary {
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  total: number;
+  shippingName: string;
+}
+
 function loadSdk() {
   if (window.MercadoPago) return Promise.resolve();
   return new Promise<void>((resolve, reject) => {
@@ -84,15 +93,58 @@ export default function CheckoutPanel({
   const [coupon, setCoupon] = useState("");
   const [applied, setApplied] = useState("");
   const [total, setTotal] = useState<number | null>(null);
+  const [summary, setSummary] = useState<QuoteSummary | null>(null);
+  const [rates, setRates] = useState<FreteRate[]>([]);
+  const [shippingId, setShippingId] = useState("");
+  const [shippingLive, setShippingLive] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingId, setPendingId] = useState("");
   const brick = useRef<{ unmount: () => void } | null>(null);
+  const quoteSeq = useRef(0);
 
   const payloadItems = items.map((line) => ({ id: line.id, qty: line.qty }));
+  const shippingItems = items.map((line) => ({ slug: line.slug, qty: line.qty }));
 
   function setField(key: keyof AddressForm, value: string) {
     setAddress((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function shippingFor(cep: string, uf: string) {
+    if (!shippingId) return undefined;
+    return { cep, uf, serviceId: shippingId };
+  }
+
+  async function loadRates(cep: string, uf: string): Promise<FreteRate[]> {
+    const seq = quoteSeq.current + 1;
+    quoteSeq.current = seq;
+    setQuoting(true);
+    setQuoteError("");
+    setRates([]);
+    setShippingId("");
+    try {
+      const quote = await quoteFrete(cep, uf, shippingItems);
+      if (quoteSeq.current !== seq) return [];
+      setRates(quote.rates);
+      setShippingLive(quote.live);
+      setShippingId(quote.rates[0]?.id || "");
+      if (quote.rates.length === 0) setQuoteError("ship.none");
+      return quote.rates;
+    } catch {
+      if (quoteSeq.current === seq) setQuoteError("ship.err");
+      return [];
+    } finally {
+      if (quoteSeq.current === seq) setQuoting(false);
+    }
+  }
+
+  function changeCep(value: string) {
+    setField("cep", value);
+    setRates([]);
+    setShippingId("");
+    setQuoteError("");
   }
 
   async function lookupCep() {
@@ -116,6 +168,7 @@ export default function CheckoutPanel({
         setNote(t("product.cepMiss"));
         return;
       }
+      const uf = String(data.uf || "").toUpperCase();
       setAddress((prev) => ({
         ...prev,
         cep,
@@ -124,6 +177,7 @@ export default function CheckoutPanel({
         city: data.localidade || prev.city,
         uf: data.uf || prev.uf,
       }));
+      if (uf.length === 2) await loadRates(cep, uf);
     } catch {
       setNote(t("product.cepNet"));
     } finally {
@@ -146,21 +200,28 @@ export default function CheckoutPanel({
     setStep("address");
   }
 
-  function continueAddress() {
+  async function continueAddress() {
     const cep = address.cep.replace(/\D/g, "");
+    const uf = address.uf.trim().toUpperCase();
     if (
       !address.name.trim() ||
       cep.length !== 8 ||
       !address.street.trim() ||
       !address.number.trim() ||
       !address.city.trim() ||
-      address.uf.trim().length !== 2
+      uf.length !== 2
     ) {
       setNote(t("check.addrErr"));
       return;
     }
-    setAddress((prev) => ({ ...prev, cep, uf: prev.uf.toUpperCase() }));
+    setAddress((prev) => ({ ...prev, cep, uf }));
     setNote("");
+    if (!shippingId || rates.length === 0) {
+      const next = await loadRates(cep, uf);
+      if (next.length === 0) return;
+      setNote("");
+      return;
+    }
     setStep("pay");
     track({
       kind: "checkout",
@@ -170,18 +231,34 @@ export default function CheckoutPanel({
     });
   }
 
+  function applySummary(quote: Record<string, unknown>) {
+    const next: QuoteSummary = {
+      subtotal: Number(quote.subtotal || 0),
+      discount: Number(quote.discount || 0),
+      shipping: Number(quote.shipping || 0),
+      total: Number(quote.total || 0),
+      shippingName: String(quote.shippingName || ""),
+    };
+    setSummary(next);
+    setTotal(next.total);
+  }
+
   async function applyCoupon() {
     setBusy(true);
     setNote("");
     try {
-      const quote = await post("/api/pay/quote", { items: payloadItems, coupon });
+      const quote = await post("/api/pay/quote", {
+        items: payloadItems,
+        coupon,
+        shipping: shippingFor(address.cep.replace(/\D/g, ""), address.uf),
+      });
       if (!quote.ok) {
         setApplied("");
         setNote(t("check.couponErr"));
         return;
       }
       setApplied(String(quote.code || ""));
-      setTotal(Number(quote.total));
+      applySummary(quote);
       setNote(quote.code ? t("check.couponOk") : "");
     } catch {
       setNote(t("check.payOff"));
@@ -198,7 +275,11 @@ export default function CheckoutPanel({
     async function mount() {
       const [config, quote] = await Promise.all([
         fetch("/api/pay/config", { headers: { Accept: "application/json" } }).then((res) => res.json()),
-        post("/api/pay/quote", { items: payloadItems, coupon: applied }),
+        post("/api/pay/quote", {
+          items: payloadItems,
+          coupon: applied,
+          shipping: shippingFor(address.cep.replace(/\D/g, ""), address.uf),
+        }),
       ]);
       if (gone) return;
       if (!config.ok || !config.publicKey) {
@@ -209,7 +290,7 @@ export default function CheckoutPanel({
         setNote(t("check.payErr"));
         return;
       }
-      setTotal(Number(quote.total));
+      applySummary(quote);
       await loadSdk();
       if (gone || !window.MercadoPago) return;
       const mp = new window.MercadoPago(String(config.publicKey), {
@@ -238,6 +319,7 @@ export default function CheckoutPanel({
               email: email.trim().toLowerCase(),
               whatsapp: whatsapp.replace(/\D/g, ""),
               address: { ...address, whatsapp: whatsapp.replace(/\D/g, "") },
+              shipping: { serviceId: shippingId },
               formData,
               sessionId: sessionId(),
               idempotencyKey: crypto.randomUUID(),
@@ -277,7 +359,7 @@ export default function CheckoutPanel({
     };
     // O brick remonta quando o cupom aplicado muda. O endereço já foi confirmado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, applied]);
+  }, [step, applied, shippingId]);
 
   useEffect(() => {
     if (!pendingId || step !== "pay") return;
@@ -420,7 +502,7 @@ export default function CheckoutPanel({
                 inputMode="numeric"
                 value={address.cep}
                 placeholder={t("product.cepPh")}
-                onChange={(e) => setField("cep", e.target.value)}
+                onChange={(e) => changeCep(e.target.value)}
                 className="input input-bordered bg-transparent text-sm flex-1"
               />
               <button
@@ -501,11 +583,73 @@ export default function CheckoutPanel({
                 id="checkUf"
                 maxLength={2}
                 value={address.uf}
-                onChange={(e) => setField("uf", e.target.value)}
+                onChange={(e) => {
+                  setField("uf", e.target.value);
+                  setRates([]);
+                  setShippingId("");
+                  setQuoteError("");
+                }}
                 className="input input-bordered bg-transparent text-sm w-full uppercase"
               />
             </div>
           </div>
+          {(quoting || quoteError || rates.length > 0) && (
+            <div className="flex flex-col gap-2 border-t border-black/10 pt-3">
+              <p className="text-xs uppercase tracking-widest text-muted">
+                {t("ship.options")}
+              </p>
+              {quoting && (
+                <p className="text-sm font-light text-muted">{t("ship.loading")}</p>
+              )}
+              {!quoting && quoteError && (
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-light text-muted">{t(quoteError)}</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs text-xs uppercase tracking-widest"
+                    onClick={() =>
+                      loadRates(address.cep.replace(/\D/g, ""), address.uf.toUpperCase())
+                    }
+                  >
+                    {t("ship.retry")}
+                  </button>
+                </div>
+              )}
+              {!quoting && rates.length > 0 && (
+                <>
+                  <div className="flex flex-col gap-1">
+                    {rates.map((rate) => (
+                      <label
+                        key={rate.id}
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded border border-black/10 px-3 py-2"
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="checkShipping"
+                            value={rate.id}
+                            checked={shippingId === rate.id}
+                            onChange={() => setShippingId(rate.id)}
+                            className="radio radio-xs"
+                          />
+                          <span>{rate.name}</span>
+                        </span>
+                        <span className="text-right font-light text-muted">
+                          <span className="block">
+                            {t("product.daysRange", { a: rate.min, b: rate.max })}
+                          </span>
+                          <span className="block text-text">{money(rate.price)}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs font-light text-muted">
+                    {t(shippingLive ? "ship.note" : "product.shipNote")}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           <button
             type="button"
             className="btn bg-olive-deep text-white font-light tracking-widest uppercase text-xs w-full mt-2"
@@ -544,11 +688,30 @@ export default function CheckoutPanel({
               </button>
             </div>
           </div>
-          {total != null && (
-            <div className="border-y border-black/10 py-3 my-1">
-              <p className="flex justify-between items-center text-sm">
+          {summary && (
+            <div className="border-y border-black/10 py-3 my-1 flex flex-col gap-1 text-sm">
+              <p className="flex justify-between items-center">
+                <span className="font-light">{t("cart.subtotal")}</span>
+                <span>{money(summary.subtotal)}</span>
+              </p>
+              {summary.discount > 0 && (
+                <p className="flex justify-between items-center">
+                  <span className="font-light">{t("check.discount")}</span>
+                  <span>-{money(summary.discount)}</span>
+                </p>
+              )}
+              <p className="flex justify-between items-center">
+                <span className="font-light">
+                  {t("product.ship")}
+                  {summary.shippingName ? ` · ${summary.shippingName}` : ""}
+                </span>
+                <span>{money(summary.shipping)}</span>
+              </p>
+              <p className="flex justify-between items-center">
                 <span className="font-light">{t("check.total")}</span>
-                <strong className="font-semibold text-olive-deep">{money(total)}</strong>
+                <strong className="font-semibold text-olive-deep">
+                  {money(total ?? summary.total)}
+                </strong>
               </p>
             </div>
           )}

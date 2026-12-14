@@ -1,18 +1,8 @@
 import Link from "next/link";
+import { listOrders } from "@/app/_lib/store";
 import { PAYMENT_FILTERS, PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
-
-interface OrderListItem {
-  id: string;
-  createdAt: Date;
-  name: string;
-  email: string;
-  whatsapp: string;
-  totalCents: number;
-  paymentStatus: string;
-  shippingStatus: string;
-}
 
 export default async function OrdersPage({
   searchParams,
@@ -21,7 +11,7 @@ export default async function OrdersPage({
 }) {
   const { status } = await searchParams;
   const current = status && PAYMENT_FILTERS.includes(status) ? status : "";
-  const orders: OrderListItem[] = [];
+  const orders = await listOrders(current);
 
   return (
     <>
@@ -54,7 +44,7 @@ export default async function OrdersPage({
               <tr key={order.id} className="border-b border-black/10">
                 <td className="py-2 pr-3">
                   <Link href={`/admin/orders/${order.id}`} className="underline">
-                    {order.createdAt.toLocaleString("pt-BR")}
+                    {new Date(order.createdAt).toLocaleString("pt-BR")}
                   </Link>
                 </td>
                 <td className="py-2 pr-3">

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { findOrderById } from "@/app/_lib/store";
 import ShippingForm from "../../../_components/shippingForm";
-import { PAYMENT_LABEL, brl } from "../../../_components/adminChrome";
+import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -24,28 +25,20 @@ interface Address {
   whatsapp?: string;
 }
 
-interface OrderRecord {
-  id: string;
-  reference: string;
-  paymentStatus: string;
-  statusDetail: string;
-  live: boolean;
-  itemsJson: string;
-  addressJson: string;
-  name: string;
-  email: string;
-  whatsapp: string;
-  totalCents: number;
-  shippingStatus: string;
+function parseJson<T>(value: string, fallback: T): T {
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
 }
 
 export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  void id;
-  const order = null as OrderRecord | null;
+  const order = await findOrderById(id);
   if (!order) notFound();
-  const items = JSON.parse(order.itemsJson) as Line[];
-  const address = JSON.parse(order.addressJson) as Address;
+  const items = parseJson<Line[]>(order.itemsJson, []);
+  const address = parseJson<Address>(order.addressJson, {});
 
   return (
     <>
@@ -84,9 +77,31 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm">Total {brl(order.totalCents)}</p>
+          <div className="mt-3 flex flex-col gap-1 text-sm">
+            {order.discountCents > 0 && (
+              <p className="flex justify-between">
+                <span>Desconto{order.coupon ? ` (${order.coupon})` : ""}</span>
+                <span>-{brl(order.discountCents)}</span>
+              </p>
+            )}
+            {order.shippingCents > 0 && (
+              <p className="flex justify-between">
+                <span>
+                  Frete{order.shippingName ? ` · ${order.shippingName}` : ""}
+                </span>
+                <span>{brl(order.shippingCents)}</span>
+              </p>
+            )}
+            <p className="flex justify-between font-medium">
+              <span>Total</span>
+              <span>{brl(order.totalCents)}</span>
+            </p>
+          </div>
         </div>
       </section>
+      <p className="text-sm">
+        Envio: {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
+      </p>
       <ShippingForm id={order.id} current={order.shippingStatus} />
     </>
   );

@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.8.0 — 2026-12-14
+
+- O banco volta ao app Next: Cloudflare D1 pela API HTTP, com SQLite local em
+  desenvolvimento.
+- Pedidos, visitas, painel e acompanhamento de pagamento voltam a persistir.
+- Frete do Melhor Envio integrado ao checkout; o valor entra na cobrança do
+  Mercado Pago.
+- Sem credenciais do Melhor Envio, a cotação continua pela estimativa por zona.
+- A migração NestJS (`apps/api`) e `packages/contracts` saem do repositório; o
+  SQL foi movido para `db/migrations`.
+
 ## 6.7.1 — 2026-12-11
 
 - A foto escolhida na galeria fica por cima ao voltar.
