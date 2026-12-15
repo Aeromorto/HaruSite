@@ -52,7 +52,7 @@ function loadCart(): CartLine[] {
     for (const line of parsed as CartLine[]) {
       if (!line || typeof line.slug !== "string") continue;
       const product = PRODUCTS.find((item) => item.slug === line.slug);
-      if (!product) continue;
+      if (!product?.available) continue;
       const qty = Math.floor(Number(line.qty) || 0);
       if (qty < 1) continue;
       rows.push({
@@ -105,6 +105,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, ready]);
 
   const add = useCallback((product: ProductShape) => {
+    if (!product.available) return;
     setItems((prev) => {
       const line = prev.find((l) => l.slug === product.slug);
       if (line) {

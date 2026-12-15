@@ -132,6 +132,9 @@ export function validateQuoteItems(input: unknown): QuoteItem[] {
     const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const slug = String(row.slug || "");
     if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new HttpError(400, "items", "Produto inválido");
+    if (getProduct(slug)?.available === false) {
+      throw new HttpError(400, "product", "Produto indisponível");
+    }
     if (seen.has(slug)) throw new HttpError(400, "items", "Produto repetido");
     seen.add(slug);
     const quantity = Number(row.quantity ?? row.qty);
@@ -148,7 +151,7 @@ export function catalogQuoteItems(
 ): QuoteItem[] {
   return lines.map((line) => {
     const product = PRODUCTS.find((item) => item.id === line.id);
-    if (!product) throw new HttpError(400, "product", "Produto indisponível");
+    if (!product?.available) throw new HttpError(400, "product", "Produto indisponível");
     return { slug: product.slug, quantity: line.quantity };
   });
 }
