@@ -1,98 +1,108 @@
 import { asset } from "@/app/_lib/assets";
 
-export interface ProductSpec {
+/**
+ * O catálogo guarda apenas dados que não mudam com o idioma (slug, preço,
+ * galeria). Nome, descrições, textos alternativos e especificações vêm de
+ * `_data/translations.json` pela chave `prefix.*`, para acompanhar o seletor de
+ * idioma sem duplicar conteúdo.
+ */
+export interface ProductShape {
+  slug: string;
+  id: "p1" | "p2" | "p3" | "p4";
+  prefix: "p1" | "p2" | "p3" | "p4";
+  price: number;
+  /** Peso relativo usado no frete (mesmo `data-weight` do site antigo). */
+  weight: number;
+  gallery: string[];
+}
+
+export interface SpecShape {
+  /** Chave do rótulo, ex.: `spec.handle`. */
   label: string;
+  /** Chave do valor, ex.: `p1.handle`. */
   value: string;
 }
 
-export interface ProductShape {
-  slug: string;
-  name: string;
-  price: number;
-  priceLabel: string;
-  meta: string;
-  description: string;
-  specs: ProductSpec[];
-  gallery: string[];
-  alt: string;
-  docTitle: string;
-  docDescription: string;
-}
-
+/** Coleção ativa na V6.2 (apenas escovas: individual, duo e casa de quatro). */
 export const PRODUCTS: ProductShape[] = [
   {
     slug: "escova",
-    name: "Escova de bambu",
+    id: "p1",
+    prefix: "p1",
     price: 48,
-    priceLabel: "R$ 48",
-    meta: "Cerdas de crina selecionada, esterilizadas a vapor.",
-    description:
-      "Cabo de bambu selecionado, sem verniz plástico. Cerdas de crina de cavalo, esterilizadas a vapor, de animais selecionados e tratados com o devido cuidado.",
-    specs: [
-      { label: "Matéria", value: "Bambu selecionado, sem verniz plástico" },
-      { label: "Cerdas", value: "Crina de cavalo, esterilizada a vapor" },
-      { label: "Uso", value: "Secar em pé, cerdas para cima. Não deixar de molho." },
-    ],
+    weight: 1,
     gallery: [
       asset("/background/product-escova.jpg"),
       asset("/background/product-escova-2.jpg"),
       asset("/background/product-escova-3.jpg"),
       asset("/background/product-escova-4.jpg"),
     ],
-    alt: "Escova de dentes de bambu com cerdas naturais",
-    docTitle: "HARU — Escova de bambu",
-    docDescription:
-      "Escova de bambu HARU com cerdas de crina de cavalo. Sem nylon. Sem plástico.",
   },
   {
     slug: "kit",
-    name: "Kit de duas",
+    id: "p2",
+    prefix: "p2",
     price: 86,
-    priceLabel: "R$ 86",
-    meta: "O mesmo cuidado para dividir o hábito.",
-    description:
-      "Duas escovas iguais: cabo de bambu selecionado, sem verniz plástico, e cerdas de crina de cavalo esterilizadas a vapor, de animais selecionados e tratados com o devido cuidado. O kit sai um pouco abaixo de comprar duas avulsas.",
-    specs: [
-      { label: "Matéria", value: "Duas unidades, bambu selecionado" },
-      { label: "Cerdas", value: "Crina de cavalo, esterilizada a vapor" },
-      { label: "Uso", value: "Secar em pé, cada uma no ar. Não deixar de molho." },
-    ],
-    gallery: [
-      asset("/background/product-kit.jpg"),
-      asset("/background/product-kit-2.jpg"),
-      asset("/background/product-kit-3.jpg"),
-      asset("/background/product-kit-4.jpg"),
-    ],
-    alt: "Duas escovas de bambu lado a lado",
-    docTitle: "HARU — Kit de duas",
-    docDescription:
-      "Kit HARU de duas escovas de bambu com cerdas de crina de cavalo. Sem plástico.",
+    weight: 2,
+    gallery: [asset("/background/product-kit.jpg")],
   },
   {
-    slug: "suporte",
-    name: "Suporte de pedra",
-    price: 62,
-    priceLabel: "R$ 62",
-    meta: "Diatomito. Seca ao ar.",
-    description:
-      "Cubo de diatomito — pedra porosa que absorve a água e deixa a escova secar no ar, cerdas para cima. Sem plástico na pia.",
-    specs: [
-      { label: "Matéria", value: "Diatomito, bloco único" },
-      { label: "Apoio", value: "Cabe uma escova em pé" },
-      { label: "Uso", value: "Deixe secar ao ar. Não lave na máquina. Evite sabão em excesso." },
+    slug: "kit-quatro",
+    id: "p4",
+    prefix: "p4",
+    price: 168,
+    weight: 4,
+    gallery: [
+      asset("/background/product-casa-1.jpg"),
+      asset("/background/product-casa-2.jpg"),
+      asset("/background/product-casa-3.jpg"),
+      asset("/background/product-casa-4.jpg"),
     ],
+  },
+];
+
+/** Todos os produtos incluindo os descontinuados mantidos para histórico/redirecionamento. */
+export const ALL_PRODUCTS: ProductShape[] = [
+  ...PRODUCTS,
+  {
+    slug: "suporte",
+    id: "p3",
+    prefix: "p3",
+    price: 62,
+    weight: 3,
     gallery: [
       asset("/background/product-suporte.jpg"),
       asset("/background/product-suporte-2.jpg"),
       asset("/background/product-suporte-3.jpg"),
+      asset("/background/product-suporte-4.jpg"),
     ],
-    alt: "Suporte cúbico de pedra para escovas",
-    docTitle: "HARU — Suporte de pedra",
-    docDescription:
-      "Suporte de diatomito HARU. Seca a escova ao ar, sem plástico na pia.",
   },
 ];
 
+/** Especificações na mesma ordem da página de produto da V6.2. */
+export const SPECS: Record<string, SpecShape[]> = {
+  escova: [
+    { label: "spec.handle", value: "p1.handle" },
+    { label: "spec.bristle", value: "p1.bristle" },
+    { label: "spec.care", value: "p1.care" },
+  ],
+  kit: [
+    { label: "spec.handle", value: "p2.handle" },
+    { label: "spec.bristle", value: "p2.bristle" },
+    { label: "spec.care", value: "p2.care" },
+  ],
+  "kit-quatro": [
+    { label: "spec.handle", value: "p4.handle" },
+    { label: "spec.bristle", value: "p4.bristle" },
+    { label: "spec.care", value: "p4.care" },
+  ],
+  suporte: [
+    { label: "spec.handle", value: "p3.handle" },
+    { label: "spec.bristle", value: "p3.bristle" },
+    { label: "spec.care", value: "p3.care" },
+  ],
+};
+
 export function getProduct(slug: string): ProductShape | undefined {
-  return PRODUCTS.find((p) => p.slug === slug);
+  return ALL_PRODUCTS.find((p) => p.slug === slug);
 }

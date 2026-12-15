@@ -1,175 +1,285 @@
 "use client";
 
+import { useEffect, useState, useRef, type MouseEvent, type TouchEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import { Apple, ChevronLeft, CreditCard, QrCode } from "lucide-react";
+import { ChevronLeft, QrCode, CreditCard, ShieldCheck } from "lucide-react";
 import { useCart } from "../cart/cartContext";
-import type { ProductShape } from "@/app/_data/products";
+import { useI18n, money } from "@/app/_lib/i18n";
+import { track } from "@/app/_lib/trackClient";
+import Shipping from "../shipping/shipping";
+import { SPECS, type ProductShape } from "@/app/_data/products";
 
-interface ProductPageProps {
+export default function ProductPage({
+  product,
+  collection,
+}: {
   product: ProductShape;
   collection: ProductShape[];
-}
-
-export default function ProductPage({ product, collection }: ProductPageProps) {
+}) {
   const [active, setActive] = useState(0);
-  const { add } = useCart();
-  const others = collection.filter((p) => p.slug !== product.slug);
+  const [isFading, setIsFading] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState("50% 50%");
+
+  const frameRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const { add, openCart, openCheckout } = useCart();
+  const { t } = useI18n();
+
+  const specs = SPECS[product.slug] ?? [];
+  const others = collection.filter((p) => p.slug !== product.slug && p.slug !== "suporte");
+
+  useEffect(() => {
+    track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
+  }, [product.id, product.slug]);
+  const handleThumbClick = (index: number) => {
+    if (index === active) return;
+    setIsFading(true);
+    setTimeout(() => {
+      setActive(index);
+      setIsFading(false);
+    }, 180);
+  };
+
+  // Zoom no desktop seguindo o cursor
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!frameRef.current) return;
+    const rect = frameRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomOrigin(`${x.toFixed(1)}% ${y.toFixed(1)}%`);
+    setIsZoomed(true);
+  };
+
+  const handleMouseLeave = () => {
+    setIsZoomed(false);
+    setZoomOrigin("50% 50%");
+  };
+
+  // Suporte a swipe no mobile
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    const touch = e.changedTouches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) {
+        // swipe esquerda -> próxima foto
+        handleThumbClick((active + 1) % product.gallery.length);
+      } else {
+        // swipe direita -> foto anterior
+        handleThumbClick(
+          (active - 1 + product.gallery.length) % product.gallery.length,
+        );
+      }
+    }
+  };
 
   return (
-    <main className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-10 md:grid-cols-2">
-      <section className="flex flex-col gap-3">
-        <figure className="overflow-hidden rounded">
-          <Image
-            src={product.gallery[active]}
-            alt={product.alt}
-            width={1024}
-            height={1024}
-            className="w-full object-cover"
-          />
-        </figure>
-        <div className="grid grid-cols-4 gap-2">
-          {product.gallery.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => setActive(i)}
-              aria-label={`Ver imagem ${i + 1} de ${product.name}`}
-              className={
-                i === active
-                  ? "opacity-100 ring-1 ring-olive ring-offset-1"
-                  : "opacity-60 hover:opacity-100"
-              }
-            >
-              <Image
-                src={src}
-                alt=""
-                width={256}
-                height={256}
-                className="w-full rounded object-cover"
-              />
-            </button>
-          ))}
-        </div>
-      </section>
+    <main id="conteudo" className="max-w-7xl mx-auto px-6 md:px-12 py-12">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start">
+        {/* Galeria de Fotos */}
+        <section className="flex flex-col gap-4">
+          <div
+            ref={frameRef}
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="relative overflow-hidden rounded-xl bg-black/5 aspect-square select-none cursor-zoom-in"
+          >
+            <Image
+              src={product.gallery[active]}
+              alt={t(`${product.prefix}.alt`)}
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              priority
+              style={{
+                transformOrigin: zoomOrigin,
+                transform: isZoomed ? "scale(1.4)" : "scale(1)",
+              }}
+              className={`object-cover transition-transform duration-200 ease-out ${
+                isFading ? "opacity-40" : "opacity-100"
+              }`}
+            />
+          </div>
 
-      <section className="flex flex-col gap-3 text-olive-deep">
-        <span className="flex items-center gap-1">
-          <ChevronLeft strokeWidth={1} size={18} />
+          {/* Miniaturas */}
+          <div className="grid grid-cols-4 gap-3">
+            {product.gallery.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => handleThumbClick(i)}
+                aria-label={`Foto ${i + 1}`}
+                aria-current={i === active ? "true" : undefined}
+                className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
+                  i === active
+                    ? "border-olive-deep shadow-md opacity-100 ring-2 ring-olive/20"
+                    : "border-transparent opacity-60 hover:opacity-100"
+                }`}
+              >
+                <Image
+                  src={src}
+                  alt=""
+                  fill
+                  sizes="120px"
+                  className="object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Informações do Produto */}
+        <section className="flex flex-col gap-6 text-olive-deep">
           <Link
             href="/#loja"
-            className="font-light text-xs uppercase"
+            className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted hover:text-olive-deep font-light w-fit"
           >
-            Voltar à coleção
+            <ChevronLeft size={16} />
+            {t("product.back")}
           </Link>
-        </span>
-        <p className="text-muted text-xs font-extralight uppercase tracking-widest">
-          Coleção
-        </p>
-        <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium">
-          {product.name}
-        </h1>
-        <p className="text-sm">{product.priceLabel}</p>
-        <p className="font-light">{product.description}</p>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => add(product)}
-            className="btn btn-outline bg-transparent font-light text-sm uppercase tracking-widest"
-          >
-            Adicionar à cesta
-          </button>
-          <button
-            type="button"
-            className="btn bg-olive-deep font-light text-sm uppercase tracking-widest text-white"
-          >
-            Finalizar a compra
-          </button>
-        </div>
+          <div>
+            <p className="text-xs uppercase tracking-widest text-muted font-light mb-1">
+              {t("product.kicker")}
+            </p>
+            <h1 className="font-[Cormorant_Garamond_Variable] text-4xl md:text-5xl font-medium">
+              {t(`${product.prefix}.name`)}
+            </h1>
+            <p className="text-2xl font-normal text-olive-deep mt-2">
+              {money(product.price)}
+            </p>
+          </div>
 
-        <dl className="grid gap-4 py-4">
-          {product.specs.map((spec) => (
-            <div key={spec.label} className="flex flex-col">
-              <dt className="font-extralight">{spec.label}</dt>
-              <dd className="font-light">{spec.value}</dd>
-            </div>
-          ))}
-        </dl>
+          <p className="font-light text-base leading-relaxed text-text/90">
+            {t(`${product.prefix}.desc`)}
+          </p>
 
-        <div className="flex flex-col gap-2 border-t pt-4">
-          <p className="text-sm font-light">FRETE</p>
-          <span className="flex gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              autoComplete="postal-code"
-              className="input focus:outline-0"
-              placeholder="00000-000"
-            />
+          {/* Botões de Ação */}
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
-              className="btn bg-olive-deep font-light text-sm uppercase tracking-widest text-white"
+              onClick={() => {
+                add(product);
+                openCart();
+              }}
+              className="btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1"
             >
-              Calcular
+              {t("cart.add")}
             </button>
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-3 border-t pt-4">
-          <p className="text-sm font-light">PAGAMENTO</p>
-          <ul className="flex items-center gap-5">
-            <li className="flex items-center gap-1 text-sm">
-              <QrCode size={18} />
-              <span>PIX</span>
-            </li>
-            <li className="flex items-center gap-1 text-sm">
-              <CreditCard size={18} />
-              <span>Cartão</span>
-            </li>
-            <li className="flex items-center gap-1 text-sm">
-              <Apple size={18} />
-              <span>Apple Pay</span>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="md:col-span-2" aria-labelledby="also-title">
-        <h2
-          id="also-title"
-          className="font-[Cormorant_Garamond_Variable] mb-6 text-2xl font-medium"
-        >
-          Na coleção
-        </h2>
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {others.map((item) => (
-            <Link
-              key={item.slug}
-              href={`/products/${item.slug}`}
-              className="group flex items-center gap-4"
+            <button
+              type="button"
+              onClick={() => openCheckout(product)}
+              className="btn bg-olive-deep text-white hover:bg-forest font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 shadow-sm"
             >
-              <Image
-                src={item.gallery[0]}
-                alt={item.alt}
-                width={160}
-                height={160}
-                className="h-28 w-28 rounded object-cover"
-              />
-              <span className="flex flex-col gap-1">
-                <span className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
-                  {item.name}
-                </span>
-                <span className="text-sm text-muted">{item.priceLabel}</span>
-                <span className="text-sm font-light underline underline-offset-4">
-                  Ver produto
-                </span>
+              {t("product.order")}
+            </button>
+          </div>
+
+          {/* Linha de Confiança */}
+          <div className="flex items-center gap-2 text-xs text-muted font-light border-y py-3 my-2">
+            <ShieldCheck size={18} className="text-olive flex-shrink-0" />
+            <span>{t("trust.line")}</span>
+          </div>
+
+          {/* Tabela de Especificações */}
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
+            {specs.map((spec) => (
+              <div key={spec.label} className="border-b border-black/5 pb-2">
+                <dt className="text-xs uppercase tracking-widest text-muted font-light">
+                  {t(spec.label)}
+                </dt>
+                <dd className="text-sm font-normal text-text mt-0.5">
+                  {t(spec.value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          {/* Calculadora de Frete */}
+          <div className="pt-2">
+            <Shipping slug={product.slug} />
+          </div>
+
+          {/* Métodos de Pagamento */}
+          <section className="border-t pt-6 flex flex-col gap-3">
+            <h2 className="text-xs uppercase tracking-widest text-muted font-medium">
+              {t("product.pay")}
+            </h2>
+            <p className="text-xs text-muted font-light leading-relaxed">
+              {t("product.payLead")}
+            </p>
+            <div className="flex flex-wrap items-center gap-4 text-xs font-light text-text/80 pt-1">
+              <span className="flex items-center gap-1.5 border px-2.5 py-1.5 rounded bg-white/40">
+                <QrCode size={16} />
+                {t("product.pix")}
               </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+              <span className="flex items-center gap-1.5 border px-2.5 py-1.5 rounded bg-white/40">
+                <CreditCard size={16} />
+                {t("product.applePay")}
+              </span>
+              <span className="flex items-center gap-1.5 border px-2.5 py-1.5 rounded bg-white/40">
+                <CreditCard size={16} />
+                {t("product.cardPay")}
+              </span>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      {/* Seção "Na coleção" */}
+      {others.length > 0 && (
+        <section className="mt-24 pt-16 border-t border-black/10">
+          <div className="mb-10 text-center md:text-left">
+            <p className="text-xs uppercase tracking-widest text-muted font-light">
+              {t("product.also")}
+            </p>
+            <h2 className="font-[Cormorant_Garamond_Variable] text-3xl md:text-4xl font-medium mt-1">
+              {t("shop.title")}
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+            {others.map((item) => (
+              <Link
+                key={item.slug}
+                href={`/products/${item.slug}`}
+                className="group flex flex-col gap-3"
+              >
+                <div className="relative aspect-square rounded-lg overflow-hidden bg-black/5">
+                  <Image
+                    src={item.gallery[0]}
+                    alt={t(`${item.prefix}.alt`)}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <div>
+                  <h3 className="font-[Cormorant_Garamond_Variable] text-xl font-medium group-hover:underline underline-offset-4">
+                    {t(`${item.prefix}.name`)}
+                  </h3>
+                  <p className="text-xs text-muted font-light mt-0.5">
+                    {t(`${item.prefix}.meta`)}
+                  </p>
+                  <p className="text-sm font-medium text-olive-deep mt-1">
+                    {money(item.price)}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

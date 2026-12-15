@@ -2,7 +2,6 @@
 
 import { ArrowDown } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
@@ -14,6 +13,7 @@ import {
 } from "react";
 import type Lenis from "lenis";
 import { asset } from "@/app/_lib/assets";
+import { useI18n } from "@/app/_lib/i18n";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,12 +42,13 @@ const useIsomorphicLayoutEffect =
 // pinada quando o layout re-renderiza (ex.: estado do carrinho), mantendo
 // intactos os estilos inline (transform/opacity) aplicados pelo GSAP.
 function Hero() {
+  const { t } = useI18n();
   const trackRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
   const imgARef = useRef<HTMLDivElement>(null);
   const imgBRef = useRef<HTMLDivElement>(null);
   const brandRef = useRef<HTMLDivElement>(null);
-  const hintRef = useRef<HTMLParagraphElement>(null);
+  const hintRef = useRef<HTMLButtonElement>(null);
 
   useIsomorphicLayoutEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -150,19 +151,27 @@ function Hero() {
     };
   }, []);
 
+  const handleScrollDown = () => {
+    const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis;
+    const target = document.querySelector("#loja") as HTMLElement | null;
+    if (target) {
+      if (lenis) lenis.scrollTo(target, { offset: -72 });
+      else target.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
   return (
     <div ref={trackRef} className="hero-track relative">
       <section
         ref={rootRef}
-        className="hero-pin sticky top-0 w-full h-screen overflow-hidden"
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a, button, input")) return;
+          handleScrollDown();
+        }}
+        className="hero-pin sticky top-0 w-full h-screen overflow-hidden cursor-pointer"
         id="top"
+        aria-label={t("hero.aria")}
       >
-        <Link
-          href="/#header"
-          className="absolute w-full h-screen z-[4]"
-          aria-label="Voltar para o topo"
-        />
-
         {/* Imagem A — base (bambu visto de baixo) */}
         <div
           ref={imgARef}
@@ -171,7 +180,7 @@ function Hero() {
         >
           <Image
             src={asset("/background/hero-bamboo.jpg")}
-            alt="Floresta de bambu vista de baixo, troncos subindo em direção ao céu"
+            alt={t("hero.imgA")}
             width={1920}
             height={1280}
             loading="eager"
@@ -188,7 +197,7 @@ function Hero() {
         >
           <Image
             src={asset("/background/hero-2.jpg")}
-            alt="Troncos de bambu mais próximos, com luz filtrando pela copa"
+            alt={t("hero.imgB")}
             width={1920}
             height={1280}
             loading="eager"
@@ -201,7 +210,7 @@ function Hero() {
         {/* Marca */}
         <div
           ref={brandRef}
-          className="absolute inset-0 z-[3] flex flex-col justify-center items-center text-center"
+          className="absolute inset-0 z-[3] flex flex-col justify-center items-center text-center select-none"
         >
           <div
             className="hero-enter"
@@ -209,11 +218,11 @@ function Hero() {
           >
             <Image
               src={asset("/logos/logo-light.png")}
-              alt="Logo da Haru, sendo um desenho minimalista de uma silhueta de um cavalo"
+              alt={t("hero.logo")}
               width={587}
               height={695}
               loading="eager"
-              className="w-auto h-48 drop-shadow-lg"
+              className="w-auto h-48 sm:h-52 drop-shadow-xl"
             />
           </div>
           <h1
@@ -222,21 +231,32 @@ function Hero() {
           >
             HARU
           </h1>
+          <p
+            className="hero-enter text-ivory/90 text-center text-sm sm:text-base uppercase tracking-[0.3em] drop-shadow-lg mt-4 px-6 min-w-auto max-w-sm"
+            style={{ "--d": "450ms" } as CSSProperties}
+          >
+            {t("hero.tag")}
+          </p>
         </div>
 
-        {/* Arro de rolagem */}
-        <p
+        {/* Arro de rolagem (Desça) */}
+        <button
           ref={hintRef}
-          className="absolute bottom-16 w-full z-[2] flex flex-col items-center gap-1 text-white/90 drop-shadow-lg"
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleScrollDown();
+          }}
+          className="absolute bottom-12 w-full z-[4] flex flex-col items-center gap-1 text-white/90 drop-shadow-lg cursor-pointer hover:text-white transition-colors"
         >
           <span
-            className="text-xs uppercase tracking-[0.3em] hero-enter-fade"
+            className="text-xs uppercase tracking-[0.3em] font-light hero-enter-fade"
             style={{ animationDelay: "700ms" }}
           >
-            Rolar para baixo
+            {t("hero.hint")}
           </span>
-          <ArrowDown className="h-5 w-5 animate-bounce hero-enter-fade" />
-        </p>
+          <ArrowDown className="h-4 w-4 animate-bounce" />
+        </button>
       </section>
     </div>
   );

@@ -1,20 +1,30 @@
-name: haru-migration
+# Local preview for OpenNext on Cloudflare.
+#
+#   docker compose up --build     # http://localhost:8787
+#   docker compose down -v        # reset node_modules/.next/.open-next
+#
+# Needed on musl hosts (Alpine): workerd has no musl build and `npm run preview`
+# dies with `spawn .../workerd ENOENT`. Deploys do not need this.
 services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: haru
-      POSTGRES_PASSWORD: haru_dev
-      POSTGRES_DB: haru
+  preview:
+    build:
+      context: .
+      dockerfile: Dockerfile.preview
+    init: true
+    stdin_open: true
+    tty: true
     ports:
-      - "127.0.0.1:55439:5432"
+      - "8787:8787"
     volumes:
-      - haru_postgres:/var/lib/postgresql/data
-      - ./scripts/docker-test-db.sql:/docker-entrypoint-initdb.d/test-db.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U haru -d haru"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      # Live source from the host...
+      - .:/app
+      # ...but keep Linux dependencies and build output inside Docker so the
+      # host's node_modules (possibly musl) never leaks into the container.
+      - node_modules:/app/node_modules
+      - next_cache:/app/.next
+      - open_next:/app/.open-next
+
 volumes:
-  haru_postgres:
+  node_modules:
+  next_cache:
+  open_next:
