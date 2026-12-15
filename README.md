@@ -111,13 +111,34 @@ npm run build
 npm run start
 ```
 
-O GitHub Pages não executa este processo. O fluxo em
-`.github/workflows/nextjs.yml` só confere o build.
+## Cloudflare
+
+O deploy usa o **OpenNext** para Cloudflare Workers.
+
+```bash
+npm run preview   # build + wrangler dev
+npm run deploy    # build + publica o Worker
+```
+
+O `preview` sobe o `workerd`, que só existe para glibc: em hosts musl (Alpine)
+ele falha com `spawn .../workerd ENOENT`. Nesse caso, rode o preview pelo
+Docker (Debian/glibc):
+
+```bash
+docker compose up --build   # http://localhost:8787
+docker compose down -v      # limpa node_modules/.next/.open-next do container
+```
+
+No preview, os segredos vêm do `.dev.vars` (veja `.env.example`).
+
+O fluxo em `.github/workflows/nextjs.yml` publica em `main` usando os secrets
+`CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Segredos de runtime
+(`ADMIN_PASSWORD`, `MP_ACCESS_TOKEN`, credenciais do D1 etc.) ficam no Worker
+(`wrangler secret put` ou painel da Cloudflare), não no repositório.
 
 ## O que ainda falta
 
-- Hospedagem Node com HTTPS (o domínio `harunaturais.com.br` ainda não aponta
-  para um servidor).
+- Apontar o domínio `harunaturais.com.br` para o Worker na Cloudflare.
 - Chaves de produção do Mercado Pago e `MP_PUBLIC_BASE`.
 - Credenciais de produção do Melhor Envio e medidas conferidas de cada produto.
 - Nota fiscal.

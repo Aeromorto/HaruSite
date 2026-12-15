@@ -1,6 +1,13 @@
-# Confere se o app Next sobe. O admin, o banco D1 e o Mercado Pago precisam de
-# um processo Node, então este fluxo não publica em GitHub Pages.
-name: Build Next.js server
+# Builds the OpenNext bundle and deploys it to Cloudflare Workers.
+#
+# The runner is Ubuntu on purpose: wrangler spawns workerd, which Cloudflare
+# only ships as a glibc binary. Alpine/musl hosts fail with
+# `spawn .../@cloudflare/workerd-linux-64/bin/workerd ENOENT`.
+#
+# Required repository secrets:
+#   CLOUDFLARE_API_TOKEN  - token with "Workers Scripts: Edit"
+#   CLOUDFLARE_ACCOUNT_ID - Cloudflare account id
+name: Deploy to Cloudflare
 
 on:
   push:
@@ -10,9 +17,17 @@ on:
 permissions:
   contents: read
 
+# Never let two deploys race for the same Worker.
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,15 +36,19 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      - name: Restore cache
+      - name: Restore Next.js cache
         uses: actions/cache@v4
         with:
-          path: |
-            .next/cache
+          path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json') }}-
       - name: Install dependencies
         run: npm ci
-      - name: Build with Next.js
-        run: npm run build
+      - name: Check Cloudflare credentials
+        if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}
+        run: |
+          echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository secrets."
+          exit 1
+      - name: Build and deploy
+        run: npm run deploy

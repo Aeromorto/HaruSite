@@ -1,0 +1,16 @@
+# Keep the build context small and never bake secrets or host build output in.
+node_modules
+.next
+.open-next
+.wrangler
+.data
+.git
+.github
+.dev.vars*
+.env
+.env.*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.tsbuildinfo

@@ -1,0 +1,21 @@
+# Preview image for OpenNext on Cloudflare.
+#
+# `wrangler dev` (used by `opennextjs-cloudflare preview`) spawns workerd, which
+# Cloudflare only publishes as a glibc binary. On musl hosts such as Alpine the
+# spawn fails with `spawn .../@cloudflare/workerd-linux-64/bin/workerd ENOENT`,
+# so the preview runs here on Debian (glibc) instead. Deployments do not need
+# this image: they run on Cloudflare's own infrastructure.
+FROM node:24-bookworm-slim
+
+WORKDIR /app
+
+# Install dependencies first so this layer is cached across source changes.
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+
+EXPOSE 8787
+
+# Wrangler listens on 127.0.0.1 by default, which is unreachable from the host.
+CMD ["npm", "run", "preview", "--", "--ip", "0.0.0.0"]
