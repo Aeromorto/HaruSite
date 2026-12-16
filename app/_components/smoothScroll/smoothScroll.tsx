@@ -44,12 +44,6 @@ function scrollToHash(lenis: Lenis | null, hash: string, immediate = false) {
   }
 }
 
-/** Usado pelo herói (Desça) para cair na coleção no mesmo ponto do menu. */
-export function scrollPageTo(hash: string, immediate = false) {
-  const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis ?? null;
-  scrollToHash(lenis, hash, immediate);
-}
-
 /** Rola com suavidade via Lenis e cuida das âncoras (#loja, #marca, …). */
 export default function SmoothScroll({ children }: { children: ReactNode }) {
   const pathname = usePathname();

@@ -58,7 +58,7 @@ body {
     color var(--theme-time) var(--theme-ease);
 }
 
-/* ——— GSAP Reveal Animations ——— */
+/* ——— Reveal Animations ——— */
 .reveal {
   opacity: 1;
 }

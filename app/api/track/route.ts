@@ -29,9 +29,11 @@ export async function POST(request: Request) {
       email: String(data.email || "").slice(0, 180),
       whatsapp: String(data.whatsapp || "").replace(/\D/g, "").slice(0, 15),
     });
-  } catch {
+  } catch (error) {
     // Analítica é best-effort: uma falha de banco não deve aparecer como erro
-    // de console no navegador nem interromper a navegação.
+    // de console no navegador nem interromper a navegação, mas fica visível
+    // nos logs do servidor para diagnóstico.
+    console.error("Falha ao registrar visita:", error);
     return NextResponse.json({ ok: true }, { status: 202 });
   }
   return NextResponse.json({ ok: true });

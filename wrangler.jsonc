@@ -27,10 +27,5 @@
 			"database_id": "5024cd55-32b1-451e-afa5-6e991b3f1e40",
 			"migrations_dir": "db/migrations"
 		}
-	],
-	"images": {
-		// Enable image optimization
-		// see https://opennext.js.org/cloudflare/howtos/image
-		"binding": "IMAGES"
-	}
+	]
 }

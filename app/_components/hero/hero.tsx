@@ -41,7 +41,6 @@ const useIsomorphicLayoutEffect =
 function Hero() {
   const { t } = useI18n();
   const trackRef = useRef<HTMLDivElement>(null);
-  const rootRef = useRef<HTMLElement>(null);
   const imgARef = useRef<HTMLDivElement>(null);
   const imgBRef = useRef<HTMLDivElement>(null);
   const brandRef = useRef<HTMLDivElement>(null);
@@ -210,7 +209,6 @@ function Hero() {
   return (
     <div ref={trackRef} className="hero-track relative">
       <section
-        ref={rootRef}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a, button, input")) return;
           handleScrollDown();
