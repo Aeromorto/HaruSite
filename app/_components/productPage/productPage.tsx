@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useRef, type MouseEvent, type TouchEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, QrCode, CreditCard, ShieldCheck } from "lucide-react";
 import { useCart } from "../cart/cartContext";
@@ -9,6 +8,7 @@ import { useI18n, money } from "@/app/_lib/i18n";
 import { track } from "@/app/_lib/trackClient";
 import Shipping from "../shipping/shipping";
 import { SPECS, type ProductShape } from "@/app/_data/products";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
 
 export default function ProductPage({
   product,
@@ -95,12 +95,15 @@ export default function ProductPage({
             onTouchEnd={handleTouchEnd}
             className="relative overflow-hidden rounded-xl bg-black/5 aspect-square select-none cursor-zoom-in"
           >
-            <Image
+            <ResponsiveImage
               src={product.gallery[active]}
               alt={t(`${product.prefix}.alt`)}
-              fill
+              widths={IMAGE_WIDTHS.product}
               sizes="(max-width: 1024px) 100vw, 50vw"
-              priority
+              fill
+              loading="eager"
+              fetchPriority="high"
+              preload={active === 0}
               style={{
                 transformOrigin: zoomOrigin,
                 transform: isZoomed ? "scale(1.4)" : "scale(1)",
@@ -126,11 +129,12 @@ export default function ProductPage({
                     : "border-transparent opacity-60 hover:opacity-100"
                 }`}
               >
-                <Image
+                <ResponsiveImage
                   src={src}
                   alt=""
-                  fill
+                  widths={IMAGE_WIDTHS.product}
                   sizes="120px"
+                  fill
                   className="object-cover"
                 />
               </button>
@@ -270,11 +274,12 @@ export default function ProductPage({
                 className="group flex flex-col gap-3"
               >
                 <div className="relative aspect-square rounded-lg overflow-hidden bg-black/5">
-                  <Image
+                  <ResponsiveImage
                     src={item.gallery[0]}
                     alt={t(`${item.prefix}.alt`)}
-                    fill
+                    widths={IMAGE_WIDTHS.product}
                     sizes="(max-width: 768px) 100vw, 33vw"
+                    fill
                     className="object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>

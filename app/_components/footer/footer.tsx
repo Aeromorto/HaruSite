@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import HeaderNavButtons from "../header/headerNavButtons";
 import LanguageToggle from "../languageToggle/languageToggle";
 import { asset } from "@/app/_lib/assets";
 import { useI18n } from "@/app/_lib/i18n";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
 
 export default function Footer() {
   const { t } = useI18n();
@@ -15,11 +15,13 @@ export default function Footer() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center text-center md:text-left">
         {/* Brand */}
         <div className="flex gap-3 justify-center md:justify-start items-center">
-          <Image
+          <ResponsiveImage
             src={asset("/logos/logo-olive.png")}
             alt=""
-            width={48}
-            height={56}
+            widths={IMAGE_WIDTHS.logoOlive}
+            sizes="32px"
+            width={544}
+            height={642}
             className="w-8 h-auto"
           />
           <Link

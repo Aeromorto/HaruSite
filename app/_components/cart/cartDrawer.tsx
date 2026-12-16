@@ -1,13 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useId } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import { useCart } from "./cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
 import { getProduct } from "@/app/_data/products";
-import CheckoutPanel from "../checkout/checkoutPanel";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
+
+const CheckoutPanel = dynamic(() => import("../checkout/checkoutPanel"), {
+  loading: () => <div className="py-12 text-center text-sm text-muted">…</div>,
+});
 
 function BasketIcon() {
   return (
@@ -75,6 +79,8 @@ export default function CartDrawer({ id: customId }: { id?: string }) {
         id={drawerId}
         type="checkbox"
         className="drawer-toggle"
+        aria-label={isOpen ? t("cart.close") : t("cart.open")}
+        tabIndex={-1}
         checked={isOpen}
         onChange={(e) => setIsOpen(e.target.checked)}
       />
@@ -164,9 +170,11 @@ export default function CartDrawer({ id: customId }: { id?: string }) {
                     key={line.slug}
                     className="flex items-center gap-4 pt-4 first:pt-0"
                   >
-                    <Image
+                    <ResponsiveImage
                       src={line.image}
                       alt={label(line.slug)}
+                      widths={IMAGE_WIDTHS.product}
+                      sizes="64px"
                       width={64}
                       height={64}
                       className="h-16 w-16 rounded object-cover border border-black/10"

@@ -49,7 +49,7 @@ export default function EssayContent() {
 
       {/* 01 — O corpo */}
       <section className="grid grid-cols-1 lg:grid-cols-2 items-center gap-12 lg:gap-16">
-        <EssayReel images={reelCorpo} />
+        <EssayReel images={reelCorpo} priority />
         <div className="flex flex-col gap-5 text-base md:text-lg leading-relaxed text-text/90">
           <p className="reveal uppercase tracking-widest text-xs font-light text-muted">
             {t("essay.01.kicker")}

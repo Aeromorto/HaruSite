@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
 import { asset } from "@/app/_lib/assets";
 import { useI18n } from "@/app/_lib/i18n";
 import Newsletter from "../newsletter/newsletter";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
 
 /**
  * Seções editoriais da home (marca, por que, matéria, cartas, contato).
@@ -32,11 +32,12 @@ export default function HomeContent() {
           {t("brand.lead")}
         </p>
         <div className="reveal relative aspect-[16/10] w-full max-w-2xl rounded-xl overflow-hidden mt-4 shadow-sm">
-          <Image
+          <ResponsiveImage
             alt={t("brand.alt")}
             src={asset("/background/marca-crina.jpg")}
+            widths={IMAGE_WIDTHS.brand}
             fill
-            sizes="(max-width: 768px) 100vw, 720px"
+            sizes="(max-width: 768px) calc(100vw - 48px), 672px"
             className="object-cover"
           />
         </div>
@@ -90,6 +91,7 @@ export default function HomeContent() {
         </p>
         <Link
           href="/microplastic"
+          aria-label={t("matter.ctaAria")}
           className="reveal btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light uppercase tracking-widest text-xs px-8 py-3.5 mt-2"
         >
           {t("matter.cta")}
@@ -106,9 +108,10 @@ export default function HomeContent() {
       >
         <div id="contact" className="-translate-y-40" />
         <div className="absolute inset-0 z-1 bg-forest/65" />
-        <Image
+        <ResponsiveImage
           alt=""
           src={asset("/background/contact-horses.jpg")}
+          widths={IMAGE_WIDTHS.hero}
           fill
           sizes="100vw"
           className="absolute inset-0 z-0 object-cover"

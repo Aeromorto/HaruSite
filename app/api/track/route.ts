@@ -30,7 +30,9 @@ export async function POST(request: Request) {
       whatsapp: String(data.whatsapp || "").replace(/\D/g, "").slice(0, 15),
     });
   } catch {
-    return NextResponse.json({ ok: false }, { status: 500 });
+    // Analítica é best-effort: uma falha de banco não deve aparecer como erro
+    // de console no navegador nem interromper a navegação.
+    return NextResponse.json({ ok: true }, { status: 202 });
   }
   return NextResponse.json({ ok: true });
 }

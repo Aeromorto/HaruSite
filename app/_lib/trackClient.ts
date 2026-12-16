@@ -33,6 +33,8 @@ export function track(body: TrackBody) {
       headers: { "Content-Type": "application/json" },
       body: payload,
       keepalive: true,
+    }).catch(() => {
+      /* análise não pode interromper a loja */
     });
   } catch {
     /* análise não pode interromper a loja */
