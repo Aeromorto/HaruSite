@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, useRef, type MouseEvent } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useI18n, money } from "@/app/_lib/i18n";
 import type { ProductShape } from "@/app/_data/products";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
 
 export default function Product({ product }: { product: ProductShape }) {
   const { t } = useI18n();
   const [activePhoto, setActivePhoto] = useState(0);
+  const [galleryActive, setGalleryActive] = useState(false);
   const mediaRef = useRef<HTMLDivElement>(null);
+  const photos = galleryActive ? product.gallery : product.gallery.slice(0, 1);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (!mediaRef.current || product.gallery.length < 2) return;
@@ -27,6 +29,7 @@ export default function Product({ product }: { product: ProductShape }) {
 
   const handleMouseLeave = () => {
     setActivePhoto(0);
+    setGalleryActive(false);
   };
 
   return (
@@ -37,21 +40,26 @@ export default function Product({ product }: { product: ProductShape }) {
       >
         <div
           ref={mediaRef}
+          onMouseEnter={() => {
+            if (product.gallery.length > 1) setGalleryActive(true);
+          }}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           className="relative w-full h-full cursor-pointer select-none"
         >
-          {product.gallery.map((src, i) => (
-            <Image
+          {photos.map((src, i) => (
+            <ResponsiveImage
               key={src}
               src={src}
               alt={t(`${product.prefix}.alt`)}
+              widths={IMAGE_WIDTHS.product}
+              sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 1024px) 50vw, 33vw"
               fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              loading="lazy"
+              fetchPriority="low"
               className={`object-cover transition-opacity duration-200 ${
                 i === activePhoto ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
               }`}
-              priority={i === 0}
             />
           ))}
 
@@ -91,6 +99,7 @@ export default function Product({ product }: { product: ProductShape }) {
           </span>
           <Link
             href={`/products/${product.slug}`}
+            aria-label={`${t("product.view")} — ${t(`${product.prefix}.name`)}`}
             className="text-xs uppercase tracking-widest text-olive hover:text-olive-deep underline underline-offset-4 font-light"
           >
             {t("product.view")}

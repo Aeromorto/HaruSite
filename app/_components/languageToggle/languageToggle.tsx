@@ -4,13 +4,15 @@ import { useI18n } from "@/app/_lib/i18n";
 
 export default function LanguageToggle({ showLabel = true }: { showLabel?: boolean }) {
   const { lang, t, toggleLang } = useI18n();
+  const nextLabel = lang === "pt" ? "EN" : "PT";
+  const ariaLabel = lang === "pt" ? t("lang.toEn") : t("lang.toPt");
 
   return (
     <button
       type="button"
       className="btn btn-ghost hover:bg-transparent border-0 font-light text-xs tracking-widest uppercase flex items-center gap-1.5 p-2 text-olive-deep"
       onClick={toggleLang}
-      aria-label={lang === "pt" ? t("lang.toEn") : t("lang.toPt")}
+      aria-label={showLabel ? `${ariaLabel} (${nextLabel})` : ariaLabel}
     >
       {/* Selo Hanko autêntico HARU */}
       <svg className="w-5 h-5" viewBox="0 0 64 64" aria-hidden="true">
@@ -39,7 +41,7 @@ export default function LanguageToggle({ showLabel = true }: { showLabel?: boole
           d="M16.9 21.5h4.1v7.5h7.3v-7.5h4.1V41.2h-4.1v-8.1h-7.3v8.1h-4.1z"
         />
       </svg>
-      {showLabel && <span>{lang === "pt" ? "EN" : "PT"}</span>}
+      {showLabel && <span>{nextLabel}</span>}
     </button>
   );
 }

@@ -58,7 +58,7 @@ body {
     color var(--theme-time) var(--theme-ease);
 }
 
-/* ——— GSAP Reveal Animations ——— */
+/* ——— Reveal Animations ——— */
 .reveal {
   opacity: 1;
 }
@@ -66,7 +66,16 @@ body {
 html.js-motion .reveal {
   opacity: 0;
   transform: translateY(28px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
+}
+
+html.js-motion .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -74,6 +83,7 @@ html.js-motion .reveal {
   html.js-motion .reveal {
     opacity: 1 !important;
     transform: none !important;
+    transition: none !important;
   }
 }
 
@@ -126,57 +136,40 @@ html.lenis body {
 }
 
 /* ——— Transição de entrada do hero ——— */
-@keyframes hero-zoom {
-  from {
-    transform: scale(1.08);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
 @keyframes hero-rise {
   from {
-    opacity: 0;
     transform: translateY(26px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
 
 @keyframes hero-fade-in {
   from {
-    opacity: 0;
+    opacity: 0.65;
   }
   to {
     opacity: 1;
   }
 }
 
-.hero-enter-bg {
-  animation: hero-zoom 1.8s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .hero-enter {
-  opacity: 0;
   animation: hero-rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--d, 0ms);
 }
 
 .hero-enter-fade {
-  opacity: 0;
   animation: hero-fade-in 1.2s ease-out both;
   animation-delay: var(--d, 0ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-enter-bg,
   .hero-enter,
   .hero-enter-fade {
     animation: none !important;
     opacity: 1 !important;
+    transform: none !important;
   }
 }
 /* ——— Pin do hero via CSS sticky (sem pin-spacer do ScrollTrigger) ——— */

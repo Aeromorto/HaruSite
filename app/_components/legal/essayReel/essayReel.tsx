@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, type MouseEvent, type TouchEvent, type KeyboardEvent } from "react";
-import Image from "next/image";
+import ResponsiveImage, { IMAGE_WIDTHS } from "../../media/responsiveImage";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "@/app/_lib/i18n";
 
@@ -13,9 +13,14 @@ export interface ReelImage {
 interface EssayReelProps {
   images: ReelImage[];
   dwellMs?: number;
+  priority?: boolean;
 }
 
-export default function EssayReel({ images, dwellMs = 2500 }: EssayReelProps) {
+export default function EssayReel({
+  images,
+  dwellMs = 2500,
+  priority = false,
+}: EssayReelProps) {
   const [current, setCurrent] = useState(0);
   const [isHeld, setIsHeld] = useState(false);
   const { t } = useI18n();
@@ -109,13 +114,16 @@ export default function EssayReel({ images, dwellMs = 2500 }: EssayReelProps) {
         className="relative w-full h-full cursor-pointer"
       >
         {images.map((img, i) => (
-          <Image
+          <ResponsiveImage
             key={img.src}
             src={img.src}
             alt={t(img.altKey)}
-            fill
+            widths={IMAGE_WIDTHS.essay}
             sizes="(max-width: 768px) 100vw, 50vw"
-            priority={i === 0}
+            fill
+            loading={priority && i === 0 ? "eager" : "lazy"}
+            fetchPriority={priority && i === 0 ? "high" : "low"}
+            preload={priority && i === 0}
             className={`object-cover transition-opacity duration-700 ease-in-out ${
               i === current ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
             }`}

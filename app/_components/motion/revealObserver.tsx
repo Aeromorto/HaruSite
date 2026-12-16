@@ -2,12 +2,12 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import type Lenis from "lenis";
 
-gsap.registerPlugin(ScrollTrigger);
-
+/**
+ * Revela os blocos `.reveal` com classes CSS + IntersectionObserver. Evita
+ * baixar GSAP/ScrollTrigger no caminho crítico e mantém o conteúdo visível em
+ * telas touch e com preferência por menos movimento.
+ */
 export default function RevealObserver() {
   const pathname = usePathname();
 
@@ -15,58 +15,40 @@ export default function RevealObserver() {
     if (typeof window === "undefined") return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (reduce || !fine) return;
 
     const root = document.documentElement;
     root.classList.add("js-motion");
 
-    let lenis: Lenis | null = (window as unknown as { haruLenis?: Lenis })
-      .haruLenis ?? null;
-    const scrollTriggerUpdate = () => ScrollTrigger.update();
-    const syncLenis = () => {
-      if (lenis) lenis.on("scroll", scrollTriggerUpdate);
-    };
-    const unsyncLenis = () => {
-      if (lenis) lenis.off("scroll", scrollTriggerUpdate);
-    };
-    syncLenis();
+    const elements = Array.from(
+      document.querySelectorAll<HTMLElement>(".reveal"),
+    );
 
-    const onLenisReady = (event: Event) => {
-      lenis = (event as CustomEvent<Lenis>).detail;
-      syncLenis();
-    };
-    window.addEventListener("haru:lenis-ready", onLenisReady);
+    if (elements.length === 0) {
+      root.classList.remove("js-motion");
+      return;
+    }
 
-    // Espera a renderização do React assentar
-    const timer = setTimeout(() => {
-      const elements = gsap.utils.toArray<HTMLElement>(".reveal");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "0px 0px -14% 0px", threshold: 0.01 },
+    );
 
-      elements.forEach((el) => {
-        gsap.to(el, {
-          opacity: 1,
-          y: 0,
-          duration: 1.1,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: el,
-            start: "top 86%",
-            toggleActions: "play none none none",
-          },
-        });
-      });
-
-      ScrollTrigger.refresh();
-    }, 120);
+    for (const element of elements) observer.observe(element);
 
     return () => {
-      clearTimeout(timer);
-      unsyncLenis();
-      window.removeEventListener("haru:lenis-ready", onLenisReady);
-      ScrollTrigger.getAll().forEach((st) => {
-        if (st.vars.trigger && (st.vars.trigger as HTMLElement).classList?.contains("reveal")) {
-          st.kill();
-        }
-      });
+      observer.disconnect();
+      for (const element of elements) {
+        element.classList.remove("is-visible");
+      }
+      root.classList.remove("js-motion");
     };
   }, [pathname]);
 
