@@ -166,23 +166,35 @@ export default function ProductPage({
 
           {/* Botões de Ação */}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                add(product);
-                openCart();
-              }}
-              className="btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1"
-            >
-              {t("cart.add")}
-            </button>
-            <button
-              type="button"
-              onClick={() => openCheckout(product)}
-              className="btn bg-olive-deep text-white hover:bg-forest font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 shadow-sm"
-            >
-              {t("product.order")}
-            </button>
+            {product.available ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    add(product);
+                    openCart();
+                  }}
+                  className="btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1"
+                >
+                  {t("cart.add")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openCheckout(product)}
+                  className="btn bg-olive-deep text-white hover:bg-forest font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 shadow-sm"
+                >
+                  {t("product.order")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="btn btn-outline border-olive-deep text-olive-deep font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 opacity-60 cursor-not-allowed"
+              >
+                {t("product.unavailable")}
+              </button>
+            )}
           </div>
 
           {/* Linha de Confiança */}
@@ -206,9 +218,11 @@ export default function ProductPage({
           </dl>
 
           {/* Calculadora de Frete */}
-          <div className="pt-2">
-            <Shipping slug={product.slug} />
-          </div>
+          {product.available && (
+            <div className="pt-2">
+              <Shipping slug={product.slug} />
+            </div>
+          )}
 
           {/* Métodos de Pagamento */}
           <section className="border-t pt-6 flex flex-col gap-3">
@@ -272,7 +286,7 @@ export default function ProductPage({
                     {t(`${item.prefix}.meta`)}
                   </p>
                   <p className="text-sm font-medium text-olive-deep mt-1">
-                    {money(item.price)}
+                    {item.available ? money(item.price) : t("product.unavailable")}
                   </p>
                 </div>
               </Link>

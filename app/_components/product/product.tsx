@@ -87,7 +87,7 @@ export default function Product({ product }: { product: ProductShape }) {
         </p>
         <div className="flex items-center justify-between pt-2 mt-auto">
           <span className="font-medium text-sm text-olive-deep">
-            {money(product.price)}
+            {product.available ? money(product.price) : t("product.unavailable")}
           </span>
           <Link
             href={`/products/${product.slug}`}

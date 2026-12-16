@@ -11,6 +11,8 @@ export interface ProductShape {
   id: "p1" | "p2" | "p3" | "p4";
   prefix: "p1" | "p2" | "p3" | "p4";
   price: number;
+  /** `false` mantém o produto na vitrine, sem compra nem frete. Para vender, troque para `true`. */
+  available: boolean;
   /** Peso relativo usado no frete (mesmo `data-weight` do site antigo). */
   weight: number;
   gallery: string[];
@@ -30,6 +32,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p1",
     prefix: "p1",
     price: 48,
+    available: true,
     weight: 1,
     gallery: [
       asset("/background/product-escova.jpg"),
@@ -43,6 +46,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p2",
     prefix: "p2",
     price: 86,
+    available: false,
     weight: 2,
     gallery: [asset("/background/product-kit.jpg")],
   },
@@ -51,6 +55,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p4",
     prefix: "p4",
     price: 168,
+    available: false,
     weight: 4,
     gallery: [
       asset("/background/product-casa-1.jpg"),
@@ -69,6 +74,7 @@ export const ALL_PRODUCTS: ProductShape[] = [
     id: "p3",
     prefix: "p3",
     price: 62,
+    available: false,
     weight: 3,
     gallery: [
       asset("/background/product-suporte.jpg"),
