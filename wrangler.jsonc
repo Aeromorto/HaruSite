@@ -2,6 +2,8 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"main": ".open-next/worker.js",
 	"name": "haru",
+	"workers_dev": false,
+	"preview_urls": false,
 	"compatibility_date": "2026-12-14",
 	"compatibility_flags": [
 		"nodejs_compat",
