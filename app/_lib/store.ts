@@ -22,6 +22,7 @@ export interface OrderRecord {
   live: boolean;
   sessionId: string;
   coupon: string;
+  customerId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +46,7 @@ export interface NewOrder {
   live?: boolean;
   sessionId?: string;
   coupon?: string;
+  customerId?: string;
 }
 
 interface OrderRow {
@@ -68,13 +70,14 @@ interface OrderRow {
   live: number;
   session_id: string;
   coupon: string;
+  customer_id: string | null;
   created_at: string;
   updated_at: string;
 }
 
 const ORDER_COLUMNS = `id,reference,payment_id,email,whatsapp,name,address_json,items_json,
  subtotal_cents,discount_cents,shipping_cents,shipping_service,shipping_name,total_cents,
- payment_status,status_detail,shipping_status,live,session_id,coupon,created_at,updated_at`;
+ payment_status,status_detail,shipping_status,live,session_id,coupon,created_at,updated_at,customer_id`;
 
 function mapOrder(row: OrderRow): OrderRecord {
   return {
@@ -98,6 +101,7 @@ function mapOrder(row: OrderRow): OrderRecord {
     live: row.live === 1,
     sessionId: row.session_id,
     coupon: row.coupon,
+    customerId: row.customer_id ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -109,7 +113,7 @@ export async function createOrder(input: NewOrder): Promise<OrderRecord> {
   const id = randomUUID();
   const at = now();
   await db.run(
-    `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       input.reference,
@@ -133,6 +137,7 @@ export async function createOrder(input: NewOrder): Promise<OrderRecord> {
       input.coupon || "",
       at,
       at,
+      input.customerId || null,
     ],
   );
   const order = await findOrderById(id);

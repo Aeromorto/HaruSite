@@ -116,10 +116,23 @@ As Cartas usam dupla confirmação: o formulário grava em `newsletter_signups`
 (migração `006_newsletter.sql`), envia `cartas-confirmacao` e só confirma no
 clique do link.
 
+## Conta sem senha
+
+O cliente entra informando e-mail e WhatsApp no checkout; o servidor envia um
+link de uso único (template `acesso-link`) e só o `POST` do botão na página de
+confirmação cria a sessão (cookie `haru_sessao`, HttpOnly, 30 dias). Perfil
+(nome, WhatsApp, endereço) e carrinho ficam no D1 (`007_customers.sql`). Se o
+carrinho local tiver itens, ele prevalece e substitui o do servidor; se estiver
+vazio, o carrinho salvo é carregado. O pagamento (`/api/pay/process`) exige
+sessão e usa o e-mail da conta; o checkbox "Salvar meus dados" no pagamento
+grava o perfil. Tokens de login e de sessão ficam apenas em hash no banco.
+
 | Variável | Para quê |
 | --- | --- |
 | `RESEND_API_KEY` | Chave só de envio restrita a `mail.harunaturais.com.br`. |
 | `RESEND_FROM_MAIL` | Remetente dos pedidos (`HARU <pedidos@mail...>`). |
+| `RESEND_FROM_ACESSO` | Remetente do link de acesso (`HARU <acesso@mail...>`); opcional. |
+| `RESEND_TEMPLATE_ACESSO` | Template do link de acesso à conta (`acesso-link`). |
 | `RESEND_TEMPLATE_*` | IDs dos templates publicados no Resend. |
 | `RESEND_CARTAS_API_KEY` | Chave só de envio restrita a `news.harunaturais.com.br`. |
 | `RESEND_FROM_CARTAS` | Remetente das Cartas (`HARU <cartas@news...>`). |

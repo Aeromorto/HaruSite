@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import type { OrderRecord } from "./store";
 
@@ -224,7 +225,47 @@ export async function sendNewsletterConfirmation(input: {
     to,
     subject: "Confirme sua inscrição nas Cartas",
     variables: { CONFIRM_URL: input.confirmUrl, LOJA_URL: siteUrl() },
-    idempotencyKey: `haru-cartas-confirm-${input.token}`,
+    idempotencyKey: `haru-cartas-confirm-${tokenDigest(input.token)}`,
     label: "cartas confirmação",
+  });
+}
+
+function tokenDigest(token: string) {
+  return createHash("sha256").update(token).digest("hex").slice(0, 24);
+}
+
+/**
+ * Link de acesso à conta (login sem senha). Uma chave de idempotência derivada
+ * do hash do token: repetir o mesmo link não duplica o e-mail e o token não
+ * aparece nos logs.
+ */
+export async function sendAccessLink(input: {
+  email: string;
+  url: string;
+  token: string;
+}): Promise<string | null> {
+  const to = String(input.email || "")
+    .trim()
+    .toLowerCase();
+  if (!EMAIL_RE.test(to)) return null;
+  const apiKey = env("RESEND_API_KEY");
+  const templateId = env("RESEND_TEMPLATE_ACESSO");
+  if (!apiKey || !templateId) {
+    console.warn("Resend: acesso não configurado (RESEND_API_KEY / RESEND_TEMPLATE_ACESSO)");
+    return null;
+  }
+  return sendTemplate({
+    apiKey,
+    from: env("RESEND_FROM_ACESSO") || "HARU <acesso@mail.harunaturais.com.br>",
+    templateId,
+    to,
+    subject: "Seu link de acesso à HARU",
+    variables: {
+      LINK_ACESSO: esc(input.url),
+      VALIDADE: "30 minutos",
+      LOJA_URL: siteUrl(),
+    },
+    idempotencyKey: `haru-acesso-${tokenDigest(input.token)}`,
+    label: "acesso",
   });
 }
