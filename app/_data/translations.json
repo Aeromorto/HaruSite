@@ -1,6 +1,5 @@
 {
   "pt": {
-    "skip": "Ir para o conteúdo",
     "nav.shop": "Loja",
     "nav.brand": "A Marca",
     "nav.matter": "Matéria",
@@ -283,7 +282,6 @@
     "ship.note": "Preço e prazo para uma unidade. O valor final é o da cesta."
   },
   "en": {
-    "skip": "Skip to content",
     "nav.shop": "Shop",
     "nav.brand": "The Brand",
     "nav.matter": "Matter",
