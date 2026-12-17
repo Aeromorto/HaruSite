@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import type { OrderRecord } from "./store";
+import { siteUrl } from "./site";
+
+export { siteUrl };
 
 export type OrderEmailKind = "received" | "paid" | "shipped";
 
@@ -39,11 +42,6 @@ function esc(value: string): string {
 
 function env(name: string) {
   return (process.env[name] || "").trim();
-}
-
-/** URL pública da loja, usada nos links dos e-mails. */
-export function siteUrl() {
-  return (env("SITE_URL") || "https://harunaturais.com.br").replace(/\/+$/, "");
 }
 
 function brl(cents: number) {
