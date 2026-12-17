@@ -13,6 +13,7 @@ import {
   quoteOrder,
 } from "@/app/_lib/pay";
 import { errorBody, HttpError } from "@/app/_lib/http";
+import { currentCustomerSession } from "@/app/_lib/customerSession";
 import { createOrder, findOrderByReference } from "@/app/_lib/store";
 import { sendOrderEmail } from "@/app/_lib/email";
 import { catalogQuoteItems, selectedShipping } from "@/app/_lib/shipping";
@@ -21,6 +22,11 @@ export async function POST(request: Request) {
   if (!originOk(request)) {
     return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
   }
+  const session = await currentCustomerSession().catch(() => null);
+  if (!session) {
+    return NextResponse.json({ ok: false, error: "auth" }, { status: 401 });
+  }
+  const customer = session.customer;
   const data = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!data) return NextResponse.json({ ok: false, error: "payer" }, { status: 400 });
 
@@ -65,7 +71,7 @@ export async function POST(request: Request) {
       data.formData && typeof data.formData === "object"
         ? (data.formData as Record<string, unknown>)
         : {};
-    const body = paymentBody(form, order, String(data.email || ""), address, reference, notice);
+    const body = paymentBody(form, order, customer.email, address, reference, notice);
     const payment = await mpRequest(
       "POST",
       MP_PAYMENTS,
@@ -74,15 +80,11 @@ export async function POST(request: Request) {
       idempotencyKey(data.idempotencyKey),
     );
     const paymentId = payment.id != null ? String(payment.id) : "";
-    const payer =
-      body.payer && typeof body.payer === "object"
-        ? (body.payer as { email?: string })
-        : {};
     try {
       await createOrder({
         reference,
         paymentId,
-        email: String(payer.email || data.email || "").toLowerCase(),
+        email: customer.email,
         whatsapp: address.whatsapp,
         name: address.name,
         address,
@@ -98,6 +100,7 @@ export async function POST(request: Request) {
         live: state.live,
         sessionId: String(data.sessionId || "").slice(0, 80),
         coupon: order.coupon?.code || "",
+        customerId: customer.id,
       });
     } catch {
       /* o pagamento já existe no Mercado Pago; o painel reconcilia pelo webhook */

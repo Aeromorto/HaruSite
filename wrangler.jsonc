@@ -10,8 +10,10 @@
 		"global_fetch_strictly_public"
 	],
 	"vars": {
+    "RESEND_FROM_ACESSO": "HARU <acesso@mail.harunaturais.com.br>",
     "RESEND_FROM_CARTAS": "HARU <cartas@news.harunaturais.com.br>",
     "RESEND_FROM_MAIL": "HARU <pedidos@mail.harunaturais.com.br>",
+    "RESEND_TEMPLATE_ACESSO": "6632ea60-bb74-4a3c-88b0-27a4327dae9f",
     "RESEND_TEMPLATE_CARTAS_CONFIRMACAO": "08f6484a-94b7-454e-8498-f6f6f455d2aa",
     "RESEND_TEMPLATE_PAGAMENTO_APROVADO": "39b19b04-2741-4212-897e-4fa7dfcf32b0",
     "RESEND_TEMPLATE_PEDIDO_ENVIADO": "a1fac3d1-98c1-4e2e-805f-db99acf08a43",

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { CartLine } from "../cart/cartContext";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useCart, type CartLine } from "../cart/cartContext";
+import type { AccountProfile } from "@/app/_lib/accountTypes";
 import { useI18n, money } from "@/app/_lib/i18n";
 import { sessionId, track } from "@/app/_lib/trackClient";
 import { quoteFrete, type FreteRate } from "@/app/_lib/frete";
@@ -29,6 +30,30 @@ const emptyAddress: AddressForm = {
   uf: "",
   whatsapp: "",
 };
+
+function profileFields(profile: AccountProfile): {
+  email: string;
+  whatsapp: string;
+  address: AddressForm;
+} {
+  const phone = String(profile.whatsapp || "").replace(/\D/g, "").slice(0, 15);
+  const addr = profile.address;
+  return {
+    email: profile.email,
+    whatsapp: phone,
+    address: {
+      name: addr.name || profile.name || "",
+      cep: addr.cep || "",
+      street: addr.street || "",
+      number: addr.number || "",
+      complement: addr.complement || "",
+      district: addr.district || "",
+      city: addr.city || "",
+      uf: addr.uf || "",
+      whatsapp: phone || String(addr.whatsapp || "").replace(/\D/g, "").slice(0, 15),
+    },
+  };
+}
 
 declare global {
   interface Window {
@@ -67,13 +92,14 @@ function loadSdk() {
   });
 }
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: unknown): Promise<Record<string, unknown>> {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
   });
-  return response.json() as Promise<Record<string, unknown>>;
+  const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  return { ...data, _status: response.status };
 }
 
 export default function CheckoutPanel({
@@ -85,11 +111,15 @@ export default function CheckoutPanel({
   onBack: () => void;
   onPaid: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { account, refreshAccount } = useCart();
+  const initial = account ? profileFields(account) : null;
   const [step, setStep] = useState<"contact" | "address" | "pay" | "done">("contact");
-  const [email, setEmail] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
-  const [address, setAddress] = useState<AddressForm>(emptyAddress);
+  const [email, setEmail] = useState(initial?.email || "");
+  const [whatsapp, setWhatsapp] = useState(initial?.whatsapp || "");
+  const [address, setAddress] = useState<AddressForm>(initial?.address || emptyAddress);
+  const [linkSent, setLinkSent] = useState(false);
+  const [saveData, setSaveData] = useState(true);
   const [coupon, setCoupon] = useState("");
   const [applied, setApplied] = useState("");
   const [total, setTotal] = useState<number | null>(null);
@@ -104,6 +134,7 @@ export default function CheckoutPanel({
   const [pendingId, setPendingId] = useState("");
   const brick = useRef<{ unmount: () => void } | null>(null);
   const quoteSeq = useRef(0);
+  const saveDataRef = useRef(saveData);
 
   const payloadItems = items.map((line) => ({ id: line.id, qty: line.qty }));
   const shippingItems = items.map((line) => ({ slug: line.slug, qty: line.qty }));
@@ -185,20 +216,93 @@ export default function CheckoutPanel({
     }
   }
 
-  function continueContact() {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
-      setNote(t("check.emailErr"));
-      return;
-    }
+  async function continueContact() {
     const digits = whatsapp.replace(/\D/g, "");
     if (digits.length < 10) {
       setNote(t("check.whatsapp"));
       return;
     }
+    if (account) {
+      const accountEmail = account.email.trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(accountEmail)) {
+        setNote(t("check.emailErr"));
+        return;
+      }
+      setEmail(accountEmail);
+      setAddress((prev) => ({ ...prev, whatsapp: digits }));
+      setNote("");
+      setStep("address");
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      setNote(t("check.emailErr"));
+      return;
+    }
     setNote("");
     setAddress((prev) => ({ ...prev, whatsapp: digits }));
-    setStep("address");
+    setBusy(true);
+    try {
+      const result = await post("/api/auth/request-link", {
+        email: email.trim().toLowerCase(),
+        whatsapp: digits,
+        lang,
+      });
+      if (!result.ok) {
+        if (result.error === "email") setNote(t("check.emailErr"));
+        else if (result.error === "whatsapp") setNote(t("check.whatsapp"));
+        else setNote(t("check.linkErr"));
+        return;
+      }
+      setLinkSent(true);
+    } catch {
+      setNote(t("check.linkErr"));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  // Conta carregada depois (login por link em outra aba): preenche o checkout.
+  useEffect(() => {
+    if (!account) return;
+    const next = profileFields(account);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEmail(next.email);
+    setWhatsapp(next.whatsapp);
+    setAddress(next.address);
+  }, [account]);
+
+  const checkSession = useCallback(async () => {
+    const profile = await refreshAccount();
+    if (!profile) return null;
+    const next = profileFields(profile);
+    setEmail(next.email);
+    setWhatsapp(next.whatsapp);
+    setAddress(next.address);
+    setLinkSent(false);
+    setNote("");
+    setStep("address");
+    return profile;
+  }, [refreshAccount]);
+
+  useEffect(() => {
+    if (!linkSent || account) return;
+    let cancelled = false;
+    let checking = false;
+    const run = async () => {
+      if (cancelled || checking) return;
+      checking = true;
+      try {
+        await checkSession();
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(() => void run(), 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [linkSent, account, checkSession]);
 
   async function continueAddress() {
     const cep = address.cep.replace(/\D/g, "");
@@ -293,13 +397,14 @@ export default function CheckoutPanel({
       applySummary(quote);
       await loadSdk();
       if (gone || !window.MercadoPago) return;
+      const payerEmail = (account?.email || email).trim().toLowerCase();
       const mp = new window.MercadoPago(String(config.publicKey), {
         locale: document.documentElement.lang === "en" ? "en-US" : "pt-BR",
       });
       const controller = await mp.bricks().create("payment", boxId, {
         initialization: {
           amount: quote.total,
-          payer: { email: email.trim().toLowerCase() },
+          payer: { email: payerEmail },
         },
         customization: {
           paymentMethods: {
@@ -313,17 +418,39 @@ export default function CheckoutPanel({
           onReady: () => {},
           onError: () => setNote(t("check.payErr")),
           onSubmit: async ({ formData }: { formData: Record<string, unknown> }) => {
+            const digits = whatsapp.replace(/\D/g, "");
+            const orderAddress = { ...address, whatsapp: digits };
+            if (saveDataRef.current) {
+              try {
+                await fetch("/api/account", {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: orderAddress.name,
+                    whatsapp: digits,
+                    address: orderAddress,
+                  }),
+                });
+              } catch {
+                /* salvar o perfil é opcional: o pagamento continua */
+              }
+            }
             const payment = await post("/api/pay/process", {
               items: payloadItems,
               coupon: applied,
-              email: email.trim().toLowerCase(),
-              whatsapp: whatsapp.replace(/\D/g, ""),
-              address: { ...address, whatsapp: whatsapp.replace(/\D/g, "") },
+              whatsapp: digits,
+              address: orderAddress,
               shipping: { serviceId: shippingId },
               formData,
               sessionId: sessionId(),
               idempotencyKey: crypto.randomUUID(),
             });
+            if (payment._status === 401 || payment.error === "auth") {
+              setNote(t("check.authErr"));
+              setLinkSent(false);
+              setStep("contact");
+              throw new Error("auth");
+            }
             if (!payment.ok || payment.status === "rejected" || !payment.id) {
               setNote(t(payment.status === "rejected" ? "check.payRejected" : "check.payErr"));
               throw new Error("rejected");
@@ -435,45 +562,77 @@ export default function CheckoutPanel({
         </p>
       )}
 
-      {step === "contact" && (
-        <fieldset className="flex flex-col gap-3">
-          <div className="form-control">
-            <label htmlFor="checkEmail" className="label text-xs uppercase tracking-widest text-muted">
-              {t("check.email")}
-            </label>
-            <input
-              id="checkEmail"
-              type="email"
-              autoComplete="email"
-              placeholder={t("check.emailPh")}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="input input-bordered bg-transparent text-sm w-full"
-            />
-          </div>
-          <div className="form-control">
-            <label htmlFor="checkWhatsapp" className="label text-xs uppercase tracking-widest text-muted">
-              {t("check.whatsapp")}
-            </label>
-            <input
-              id="checkWhatsapp"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder={t("check.whatsappPh")}
-              value={whatsapp}
-              onChange={(event) => setWhatsapp(event.target.value)}
-              className="input input-bordered bg-transparent text-sm w-full"
-            />
-          </div>
-          <button
-            type="button"
-            className="btn bg-olive-deep text-white font-light tracking-widest uppercase text-xs w-full mt-2"
-            onClick={continueContact}
-          >
-            {t("check.continue")}
-          </button>
-        </fieldset>
-      )}
+      {step === "contact" &&
+        (linkSent && !account ? (
+          <fieldset className="flex flex-col gap-3">
+            <p className="font-[Cormorant_Garamond_Variable] text-xl font-medium text-olive-deep">
+              {t("check.linkTitle")}
+            </p>
+            <p className="text-sm font-light leading-relaxed text-text">
+              {t("check.linkSent", { email: email.trim().toLowerCase() })}
+            </p>
+            <p className="text-xs uppercase tracking-widest text-muted">
+              {t("check.linkWait")}
+            </p>
+            <button
+              type="button"
+              className="btn bg-olive-deep text-white font-light tracking-widest uppercase text-xs w-full mt-2"
+              onClick={() => void checkSession()}
+            >
+              {t("check.linkCheck")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm text-xs uppercase tracking-widest font-light text-muted"
+              onClick={() => {
+                setLinkSent(false);
+                setNote("");
+              }}
+            >
+              {t("check.linkChange")}
+            </button>
+          </fieldset>
+        ) : (
+          <fieldset className="flex flex-col gap-3">
+            <div className="form-control">
+              <label htmlFor="checkEmail" className="label text-xs uppercase tracking-widest text-muted">
+                {t("check.email")}
+              </label>
+              <input
+                id="checkEmail"
+                type="email"
+                autoComplete="email"
+                placeholder={t("check.emailPh")}
+                value={email}
+                readOnly={Boolean(account)}
+                onChange={(event) => setEmail(event.target.value)}
+                className={`input input-bordered bg-transparent text-sm w-full${account ? " opacity-70" : ""}`}
+              />
+            </div>
+            <div className="form-control">
+              <label htmlFor="checkWhatsapp" className="label text-xs uppercase tracking-widest text-muted">
+                {t("check.whatsapp")}
+              </label>
+              <input
+                id="checkWhatsapp"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder={t("check.whatsappPh")}
+                value={whatsapp}
+                onChange={(event) => setWhatsapp(event.target.value)}
+                className="input input-bordered bg-transparent text-sm w-full"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              className="btn bg-olive-deep text-white font-light tracking-widest uppercase text-xs w-full mt-2"
+              onClick={() => void continueContact()}
+            >
+              {t("check.continue")}
+            </button>
+          </fieldset>
+        ))}
 
       {step === "address" && (
         <fieldset className="flex flex-col gap-3">
@@ -715,6 +874,18 @@ export default function CheckoutPanel({
               </p>
             </div>
           )}
+          <label className="flex cursor-pointer items-start gap-2 text-xs font-light leading-relaxed text-muted">
+            <input
+              type="checkbox"
+              checked={saveData}
+              onChange={(event) => {
+                saveDataRef.current = event.target.checked;
+                setSaveData(event.target.checked);
+              }}
+              className="checkbox checkbox-sm mt-0.5"
+            />
+            <span>{t("check.saveData")}</span>
+          </label>
           <div id="haru-pay-brick" />
         </fieldset>
       )}

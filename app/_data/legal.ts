@@ -21,8 +21,8 @@ export interface LegalDoc {
   sections: LegalSection[];
 }
 
-const UPDATED_PT = "Última atualização: 15 de dezembro de 2026 · Versão 1.0";
-const UPDATED_EN = "Last updated: December 15, 2026 · Version 1.0";
+const UPDATED_PT = "Última atualização: 17 de dezembro de 2026 · Versão 1.1";
+const UPDATED_EN = "Last updated: December 17, 2026 · Version 1.1";
 
 export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
   privacy: {
@@ -38,7 +38,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           paragraphs: [
             "A HARU é uma marca de higiene feita de matéria natural — bambu e crina de cavalo. Para os fins desta política e da Lei nº 13.709/2018 (LGPD), a HARU é a controladora dos dados pessoais tratados neste site.",
             "Canal oficial de privacidade e atendimento: contato@harunaturais.com.br. Use-o para dúvidas, solicitações de acesso, correção, exclusão ou qualquer outro pedido relacionado aos seus dados. Se a HARU indicar formalmente um encarregado de proteção de dados, o contato será informado nesta página.",
-            "A compra é feita sem conta e sem senha. Coletamos os dados necessários para identificar o pedido, processar o pagamento, entregar os produtos e prestar atendimento.",
+            "A compra é feita sem senha. O acesso à conta é confirmado por um link de uso único enviado ao seu e-mail; com a conta, guardamos seu nome, WhatsApp, endereço e carrinho para agilizar as próximas compras. Coletamos os dados necessários para identificar o pedido, processar o pagamento, entregar os produtos e prestar atendimento.",
           ],
         },
         {
@@ -48,6 +48,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           ],
           items: [
             "Identificação e contato: nome, e-mail e número de WhatsApp/telefone.",
+            "Conta e carrinho: e-mail de acesso, nome, WhatsApp, endereço de entrega e itens do carrinho salvos para a próxima compra. O login é feito por link enviado ao e-mail, sem senha.",
             "Endereço de entrega: CEP, rua, número, complemento, bairro, cidade e UF.",
             "Pedido: produtos, quantidades, valores, frete, cupom, status de pagamento e de envio, referência do pedido e ID de pagamento.",
             "Pagamento: e-mail, nome e, quando você informar no formulário do Mercado Pago, CPF ou CNPJ. A HARU recebe do gateway o status, o ID da transação e os detalhes necessários para conciliar o pedido. Dados completos de cartão e números de conta bancária não são coletados nem armazenados pela HARU; o gateway processa o que for necessário para o meio escolhido.",
@@ -69,8 +70,9 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Cumprir obrigações legais e regulatórias: guarda de registros fiscais, contábeis e de defesa do consumidor (art. 7º, II).",
             "Prevenir fraudes e proteger o site: verificar pagamentos, coibir abuso, manter registros de segurança e resolver incidentes (art. 7º, IX, com avaliação de interesse legítimo).",
             "Entender e melhorar a loja: medir visitas, produtos vistos e cestas abandonadas, de forma agregada ou por sessão pseudônima (art. 7º, IX). Você pode se opor a esse tratamento pelo canal de privacidade.",
+            "Manter sua conta sem senha, perfil e carrinho: guardar os dados de contato, endereço e itens para preencher o checkout e recuperar a compra em outro navegador ou dispositivo, enquanto a conta estiver ativa (art. 7º, V e IX).",
             "Exercer direitos em processo judicial, administrativo ou arbitral (art. 7º, VI).",
-            "Enviar comunicações de marketing somente quando houver consentimento ou outra base legal aplicável (art. 7º, I). Hoje a lista de cartas fica no navegador; não há disparo de marketing pela HARU.",
+            "Enviar comunicações de marketing somente quando houver consentimento ou outra base legal aplicável (art. 7º, I). As Cartas usam dupla confirmação: o e-mail só entra na lista depois do clique no link de confirmação e pode ser descadastrado a qualquer momento.",
           ],
         },
         {
@@ -83,6 +85,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Melhor Envio e transportadoras: na cotação, enviamos apenas CEP de origem e destino e dados dos produtos (peso, medidas, valor e quantidade). Para emitir a etiqueta, podem ser enviados nome, CPF, telefone, e-mail e endereço completo do destinatário, além dos dados do remetente. A transportadora recebe o necessário para a entrega.",
             "ViaCEP: recebe apenas o CEP para localizar o endereço. Não enviamos nome, CPF, e-mail ou telefone.",
             "Cloudflare: hospeda o site e o banco de dados D1 e pode processar dados técnicos de acesso e segurança.",
+            "Resend: envia os e-mails transacionais da loja e os links de confirmação das Cartas. Recebe o endereço de e-mail do destinatário, o nome e os dados necessários para montar a mensagem (pedido, entrega, link de acesso).",
             "Meta/WhatsApp e Instagram: quando você escolhe falar conosco por esses canais, a conversa é regida também pelas políticas da Meta. A HARU recebe o conteúdo e os dados que você enviar.",
             "Autoridades públicas: quando houver obrigação legal, ordem judicial ou requisição administrativa válida.",
           ],
@@ -99,10 +102,10 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "A HARU não usa cookies de publicidade nem pixels de redes sociais. Usamos recursos estritamente necessários para o site funcionar:",
           ],
           items: [
-            "haru-cart: guarda o carrinho no seu navegador.",
+            "haru-cart: guarda o carrinho no seu navegador; com a conta ativa, o carrinho também é salvo no servidor.",
             "haru-lang e haru-theme: guardam o idioma e o tema escolhidos.",
             "haru-session: identificador aleatório de sessão usado para entender visitas e cestas, sem o seu nome.",
-            "haru-letter: guarda localmente os e-mails da lista de cartas.",
+            "haru_sessao: cookie de sessão da conta, com HttpOnly, SameSite=Lax e Secure em produção, válido por 30 dias. Guarda apenas um identificador opaco; o token correspondente fica em hash no banco.",
             "haru_admin: cookie de sessão da equipe administrativa, com HttpOnly, SameSite=Lax e Secure em produção, válido por 12 horas.",
           ],
         },
@@ -115,7 +118,8 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Pedidos, pagamentos, notas e registros fiscais: em regra, até 5 anos após a compra, para cumprir obrigações fiscais, contábeis e de defesa do consumidor, ou por prazo maior se houver processo ou determinação legal.",
             "Dados de atendimento: enquanto a conversa for necessária para resolver o pedido ou exercer direitos.",
             "Sessões e eventos de navegação: enquanto forem úteis para entender o uso da loja, prevenir fraudes e corrigir problemas; depois são eliminados ou anonimizados.",
-            "Lista de cartas: apenas no seu navegador, até você limpar os dados do site.",
+            "Conta, perfil e carrinho: enquanto a conta estiver ativa ou até você pedir a exclusão; sessões expiram em 30 dias.",
+            "Lista de cartas: enquanto a inscrição estiver ativa, até você pedir o descadastro ou a exclusão.",
           ],
         },
         {
@@ -171,7 +175,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           paragraphs: [
             "HARU is a hygiene brand made from natural matter — bamboo and horsehair. For the purposes of this policy and Law No. 13,709/2018 (LGPD), HARU is the controller of the personal data processed on this website.",
             "Official privacy and customer service channel: contato@harunaturais.com.br. Use it for questions, access, correction, deletion, or any other request regarding your data. If HARU formally appoints a data protection officer, the contact will be provided on this page.",
-            "Purchases are made without an account or password. We collect the data needed to identify the order, process payment, deliver the products, and provide support.",
+            "Purchases are made without a password. Access to your account is confirmed by a single-use link sent to your email; with the account, we keep your name, WhatsApp, address, and basket to speed up future purchases. We collect the data needed to identify the order, process payment, deliver the products, and provide support.",
           ],
         },
         {
@@ -179,6 +183,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           paragraphs: ["We collect only what is necessary to sell, deliver, and support. The categories are:"],
           items: [
             "Identification and contact: name, email, and WhatsApp/phone number.",
+            "Account and basket: sign-in email, name, WhatsApp, delivery address, and basket items saved for your next purchase. Sign-in works through a link sent to your email, with no password.",
             "Delivery address: postal code, street, number, complement, neighborhood, city, and state.",
             "Order: products, quantities, amounts, shipping, coupon, payment and shipping status, order reference, and payment ID.",
             "Payment: email, name, and, when provided in the Mercado Pago form, CPF or CNPJ. HARU receives the status, transaction ID, and details needed to reconcile the order from the gateway. Full card data and bank account numbers are not collected or stored by HARU; the gateway processes what is needed for the chosen method.",
@@ -200,8 +205,9 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Complying with legal and regulatory obligations: retaining tax, accounting, and consumer-defense records (Art. 7, II).",
             "Preventing fraud and protecting the site: verifying payments, preventing abuse, keeping security records, and resolving incidents (Art. 7, IX, based on a legitimate interest assessment).",
             "Understanding and improving the store: measuring visits, products viewed, and abandoned carts, in aggregate or through a pseudonymous session (Art. 7, IX). You may object to this processing through the privacy channel.",
+            "Maintaining your passwordless account, profile, and basket: keeping contact details, address, and items to prefill checkout and recover your purchase on another browser or device, while the account is active (Art. 7, V and IX).",
             "Exercising rights in judicial, administrative, or arbitration proceedings (Art. 7, VI).",
-            "Sending marketing communications only with consent or another applicable legal basis (Art. 7, I). The letters list currently stays in the browser; HARU does not send marketing emails.",
+            "Sending marketing communications only with consent or another applicable legal basis (Art. 7, I). Letters use double opt-in: the email only joins the list after the confirmation link is clicked and can be unsubscribed at any time.",
           ],
         },
         {
@@ -212,6 +218,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Melhor Envio and carriers: for a quote, we send only the origin and destination postal codes and product data (weight, dimensions, value, and quantity). To issue a label, name, CPF, phone, email, full recipient address, and sender data may be sent. The carrier receives what it needs for delivery.",
             "ViaCEP: receives only the postal code to find the address. We do not send name, CPF, email, or phone.",
             "Cloudflare: hosts the website and the D1 database and may process technical access and security data.",
+            "Resend: sends the store’s transactional emails and the Letters confirmation links. It receives the recipient’s email address, name, and the data needed to build the message (order, delivery, access link).",
             "Meta/WhatsApp and Instagram: when you choose to talk to us through these channels, the conversation is also governed by Meta’s policies. HARU receives the content and data you send.",
             "Public authorities: when required by law, court order, or a valid administrative request.",
           ],
@@ -228,10 +235,10 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "HARU does not use advertising cookies or social media pixels. We use only what is necessary for the site to work:",
           ],
           items: [
-            "haru-cart: stores the cart in your browser.",
+            "haru-cart: stores the basket in your browser; with an active account, the basket is also saved on the server.",
             "haru-lang and haru-theme: store your language and theme choices.",
             "haru-session: a random session identifier used to understand visits and carts, without your name.",
-            "haru-letter: stores the newsletter emails locally.",
+            "haru_sessao: account session cookie, HttpOnly, SameSite=Lax, Secure in production, valid for 30 days. It stores only an opaque identifier; the matching token is kept hashed in the database.",
             "haru_admin: admin session cookie, HttpOnly, SameSite=Lax, Secure in production, valid for 12 hours.",
           ],
         },
@@ -242,7 +249,8 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Orders, payments, invoices, and tax records: as a rule, up to 5 years after the purchase, to comply with tax, accounting, and consumer-defense obligations, or longer if there is a legal proceeding or legal requirement.",
             "Customer service data: while the conversation is needed to resolve the order or exercise rights.",
             "Sessions and browsing events: while useful to understand store usage, prevent fraud, and fix problems; afterward they are deleted or anonymized.",
-            "Letters list: only in your browser, until you clear site data.",
+            "Account, profile, and basket: while the account is active or until you request deletion; sessions expire after 30 days.",
+            "Letters list: while the subscription is active, until you unsubscribe or request deletion.",
           ],
         },
         {
@@ -322,7 +330,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
         {
           title: "4. Pedido",
           paragraphs: [
-            "A compra é feita sem conta e sem senha. Para concluir, você informa e-mail, WhatsApp, nome e endereço completo. O pedido só é considerado recebido após a confirmação do pagamento e a conferência de estoque.",
+            "A compra é feita com acesso por link de uso único enviado ao seu e-mail, sem senha. Para concluir, você confirma o e-mail, informa WhatsApp, nome e endereço completo. O pedido só é considerado recebido após a confirmação do pagamento e a conferência de estoque.",
             "Você é responsável pela exatidão dos dados. Endereço incompleto, e-mail ou telefone incorretos podem impedir a entrega e o contato.",
             "A HARU pode recusar ou cancelar pedidos em caso de erro evidente de preço, indisponibilidade, suspeita de fraude, falha de pagamento ou impossibilidade de entrega. Se o pagamento já tiver sido feito, o valor será devolvido pelo mesmo meio, conforme o caso.",
             "Se você identificar erro no pedido, escreva para contato@harunaturais.com.br o quanto antes.",
@@ -443,7 +451,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
         {
           title: "4. Orders",
           paragraphs: [
-            "Purchases are made without an account or password. To complete an order, you provide email, WhatsApp, name, and full address. The order is considered received only after payment confirmation and stock verification.",
+            "Purchases use access via a single-use link sent to your email, with no password. To complete an order, you confirm your email and provide WhatsApp, name, and full address. The order is considered received only after payment confirmation and stock verification.",
             "You are responsible for the accuracy of the data. An incomplete address or incorrect email or phone number may prevent delivery and contact.",
             "HARU may refuse or cancel orders in case of an obvious pricing error, unavailability, suspected fraud, payment failure, or impossibility of delivery. If payment has already been made, the amount will be refunded through the same method, as applicable.",
             "If you identify an error in the order, write to contato@harunaturais.com.br as soon as possible.",

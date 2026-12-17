@@ -1,0 +1,43 @@
+import { after, NextResponse } from "next/server";
+import {
+  normalizeEmail,
+  normalizeLang,
+  normalizeWhatsapp,
+  startLoginToken,
+  validEmail,
+} from "@/app/_lib/customers";
+import { sendAccessLink, siteUrl } from "@/app/_lib/email";
+import { originOk } from "@/app/_lib/pay";
+
+export async function POST(request: Request) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
+  }
+  const data = (await request.json().catch(() => null)) as {
+    email?: unknown;
+    whatsapp?: unknown;
+    lang?: unknown;
+  } | null;
+  const email = normalizeEmail(data?.email);
+  const whatsapp = normalizeWhatsapp(data?.whatsapp);
+  if (!validEmail(email)) {
+    return NextResponse.json({ ok: false, error: "email" }, { status: 400 });
+  }
+  if (whatsapp.length < 10) {
+    return NextResponse.json({ ok: false, error: "whatsapp" }, { status: 400 });
+  }
+  const lang = normalizeLang(data?.lang);
+  try {
+    const started = await startLoginToken({ email, whatsapp, lang });
+    if (started.send && started.token) {
+      // O link sai depois da resposta: o checkout não espera o Resend.
+      const verifyUrl = `${siteUrl()}/api/auth/verify?token=${encodeURIComponent(started.token)}&lang=${started.lang}`;
+      after(() => sendAccessLink({ email, url: verifyUrl, token: started.token }));
+    }
+    // Resposta sempre igual para não revelar se o e-mail já tem conta.
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Falha ao gerar link de acesso:", error);
+    return NextResponse.json({ ok: false, error: "server" }, { status: 500 });
+  }
+}
