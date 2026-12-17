@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import {
   addressReady,
   cleanAddress,
@@ -13,7 +13,8 @@ import {
   quoteOrder,
 } from "@/app/_lib/pay";
 import { errorBody, HttpError } from "@/app/_lib/http";
-import { createOrder } from "@/app/_lib/store";
+import { createOrder, findOrderByReference } from "@/app/_lib/store";
+import { sendOrderEmail } from "@/app/_lib/email";
 import { catalogQuoteItems, selectedShipping } from "@/app/_lib/shipping";
 
 export async function POST(request: Request) {
@@ -101,6 +102,21 @@ export async function POST(request: Request) {
     } catch {
       /* o pagamento já existe no Mercado Pago; o painel reconcilia pelo webhook */
     }
+    // E-mail é best-effort: não atrasa nem derruba a resposta do checkout.
+    const paymentStatus = String(payment.status || "pending");
+    after(async () => {
+      try {
+        const order = await findOrderByReference(reference);
+        if (!order) return;
+        if (paymentStatus === "approved") {
+          await sendOrderEmail("paid", order);
+        } else if (paymentStatus === "pending" || paymentStatus === "in_process") {
+          await sendOrderEmail("received", order);
+        }
+      } catch (error) {
+        console.error("Falha ao enviar e-mail do pedido:", error);
+      }
+    });
     return NextResponse.json({
       ok: true,
       id: payment.id ?? null,

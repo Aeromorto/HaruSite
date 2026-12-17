@@ -1,4 +1,15 @@
-import { createOrder, updateOrderPayment } from "./store";
+import { createOrder, findOrderByReference, updateOrderPayment } from "./store";
+import { sendOrderEmail } from "./email";
+
+/** E-mail de pagamento aprovado é best-effort: o status já foi gravado. */
+async function notifyPaid(reference: string) {
+  try {
+    const order = await findOrderByReference(reference);
+    if (order) await sendOrderEmail("paid", order);
+  } catch (error) {
+    console.error("Falha ao enviar e-mail de pagamento aprovado:", error);
+  }
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -31,7 +42,10 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     detail,
     paymentId,
   );
-  if (updated > 0) return true;
+  if (updated > 0) {
+    if (status === "approved") await notifyPaid(reference);
+    return true;
+  }
 
   const payer = record(payment.payer);
   const info = record(payment.additional_info);
@@ -97,5 +111,6 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     // Outra requisição pode ter criado o pedido no mesmo instante.
     await updateOrderPayment({ reference, ...(paymentId ? { paymentId } : {}) }, status, detail, paymentId);
   }
+  if (status === "approved") await notifyPaid(reference);
   return true;
 }

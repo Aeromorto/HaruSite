@@ -104,6 +104,31 @@ admin abrem; o pagamento responde que a credencial falta. O cupom `HARU10`
 O preço cobrado é o do catálogo no servidor (`p1` 4800, `p2` 8600, `p4` 16800
 centavos). O valor que o navegador manda é ignorado.
 
+## E-mail (Resend)
+
+Pedidos disparam e-mails por templates publicados no Resend: `pedido-recebido`
+(no checkout, aguardando pagamento), `pagamento-aprovado` (webhook/consulta do
+Mercado Pago) e `pedido-enviado` (quando o admin marca o envio). O envio é
+best-effort: falha de e-mail não derruba checkout, webhook nem painel, e fica
+no log do servidor com o ID do Resend.
+
+As Cartas usam dupla confirmação: o formulário grava em `newsletter_signups`
+(migração `006_newsletter.sql`), envia `cartas-confirmacao` e só confirma no
+clique do link.
+
+| Variável | Para quê |
+| --- | --- |
+| `RESEND_API_KEY` | Chave só de envio restrita a `mail.harunaturais.com.br`. |
+| `RESEND_FROM_MAIL` | Remetente dos pedidos (`HARU <pedidos@mail...>`). |
+| `RESEND_TEMPLATE_*` | IDs dos templates publicados no Resend. |
+| `RESEND_CARTAS_API_KEY` | Chave só de envio restrita a `news.harunaturais.com.br`. |
+| `RESEND_FROM_CARTAS` | Remetente das Cartas (`HARU <cartas@news...>`). |
+| `SITE_URL` | URL pública da loja nos links dos e-mails. |
+
+A chave de acesso total (`RESEND_SETUP_KEY`) só serve para configuração; nunca
+deve ir para o Worker. No deploy, os segredos e o `db:migrate:remote` precisam
+ser aplicados pelo dono da conta.
+
 ## Build
 
 ```bash
