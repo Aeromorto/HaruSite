@@ -4,6 +4,7 @@
  */
 
 import { createHmac, timingSafeEqual } from "crypto";
+import { PRODUCTS } from "@/app/_data/products";
 
 export class PayError extends Error {
   code: string;
@@ -18,11 +19,22 @@ export class PayError extends Error {
   }
 }
 
-export const CATALOG: Record<string, { title: string; cents: number }> = {
-  p1: { title: "Escova de bambu", cents: 4800 },
-  p2: { title: "Par", cents: 8600 },
-  p4: { title: "Casa", cents: 16800 },
+const CATALOG_TITLES: Record<string, string> = {
+  p1: "Escova de bambu",
+  p2: "Par",
+  p4: "Casa",
 };
+
+/** Só produtos disponíveis no catálogo público podem ser cobrados. */
+export const CATALOG: Record<string, { title: string; cents: number }> = Object.fromEntries(
+  PRODUCTS.filter((product) => product.available).map((product) => [
+    product.id,
+    {
+      title: CATALOG_TITLES[product.id] || product.slug,
+      cents: Math.round(product.price * 100),
+    },
+  ]),
+);
 
 export const MP_PAYMENTS = "https://api.mercadopago.com/v1/payments";
 
@@ -178,10 +190,13 @@ export function addressReady(address: Address) {
   );
 }
 
-/** Com `MP_WEBHOOK_SECRET`, exige o HMAC do Mercado Pago. Sem o segredo, o aviso segue e o status é lido na API. */
+/**
+ * Exige o HMAC do Mercado Pago e uma janela temporal curta em produção/live.
+ * Sem segredo, aceita apenas ambientes locais de teste (nunca produção/live).
+ */
 export function webhookTrusted(request: Request) {
   const secret = (process.env.MP_WEBHOOK_SECRET || "").trim();
-  if (!secret) return true;
+  if (!secret) return !credentialState().live && process.env.NODE_ENV !== "production";
   const url = new URL(request.url);
   const dataId = (url.searchParams.get("data.id") || url.searchParams.get("id") || "").toLowerCase();
   const requestId = request.headers.get("x-request-id") || "";
@@ -195,6 +210,10 @@ export function webhookTrusted(request: Request) {
   const ts = parts.get("ts") || "";
   const v1 = parts.get("v1") || "";
   if (!dataId || !ts || !v1) return false;
+  const tsValue = Number(ts);
+  if (!Number.isFinite(tsValue) || tsValue <= 0) return false;
+  const tsSeconds = tsValue > 1e12 ? tsValue / 1000 : tsValue;
+  if (Math.abs(Date.now() / 1000 - tsSeconds) > 300) return false;
   const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
   const expected = createHmac("sha256", secret).update(manifest).digest("hex");
   const a = Buffer.from(v1);
@@ -205,7 +224,8 @@ export function webhookTrusted(request: Request) {
 
 function payerFrom(form: Record<string, unknown>, email: string, address: Address) {
   const src = form.payer && typeof form.payer === "object" ? (form.payer as Record<string, unknown>) : {};
-  const payerEmail = String(src.email || email || "").trim().toLowerCase();
+  // O e-mail da sessão autenticada prevalece sobre qualquer valor do payload.
+  const payerEmail = String(email || src.email || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payerEmail)) throw new PayError("payer");
   const payer: Record<string, unknown> = { email: payerEmail };
   for (const key of ["first_name", "last_name"] as const) {
@@ -336,6 +356,7 @@ export async function mpRequest(
       method,
       headers,
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     throw new PayError("gateway", 502);
@@ -366,12 +387,45 @@ export function idempotencyKey(raw: unknown) {
   return crypto.randomUUID();
 }
 
-export function originOk(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+export function originOk(request: Request, requireOrigin = false) {
+  const method = request.method.toUpperCase();
+  const mutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+  const mustHave = requireOrigin || mutating;
+  let candidate = request.headers.get("origin");
+  if (!candidate) {
+    const referer = request.headers.get("referer");
+    if (referer) {
+      try {
+        candidate = new URL(referer).origin;
+      } catch {
+        candidate = null;
+      }
+    }
+  }
+  if (!candidate) return !mustHave;
+
+  let requestHost = "";
   try {
-    return new URL(origin).host === host;
+    requestHost = new URL(request.url).host;
+  } catch {
+    requestHost = "";
+  }
+  const host =
+    request.headers.get("host") || request.headers.get("x-forwarded-host") || requestHost;
+
+  const site = (process.env.SITE_URL || "").trim();
+  let allowedHost = "";
+  if (process.env.NODE_ENV === "production" && site) {
+    try {
+      allowedHost = new URL(site).host;
+    } catch {
+      allowedHost = "";
+    }
+  }
+
+  try {
+    const originHost = new URL(candidate).host;
+    return allowedHost ? originHost === allowedHost : Boolean(host) && originHost === host;
   } catch {
     return false;
   }

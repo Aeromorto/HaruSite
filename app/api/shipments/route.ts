@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/app/_lib/adminAuth";
 import { HttpError, jsonError } from "@/app/_lib/http";
+import { originOk } from "@/app/_lib/pay";
 import { createShipment, type Recipient } from "@/app/_lib/shipments";
 import { validateQuoteItems } from "@/app/_lib/shipping";
 
@@ -56,6 +57,9 @@ function recipient(raw: unknown): Recipient {
 }
 
 export async function POST(request: Request) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
+  }
   if (!(await isAdmin())) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import SmoothScroll from "./_components/smoothScroll/smoothScroll";
 import { I18nProvider } from "./_lib/i18n";
@@ -25,7 +26,8 @@ export const metadata: Metadata = {
  */
 const bootScript = `(function(){try{var d=document.documentElement;var p=new URLSearchParams(location.search);var t=p.get('theme');if(t!=='kraft'&&t!=='clara'){t=localStorage.getItem('haru-theme');}if(t!=='kraft'&&t!=='clara'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'kraft':'clara';}d.setAttribute('data-theme',t);localStorage.setItem('haru-theme',t);var l=p.get('lang');if(l!=='en'&&l!=='pt'){l=localStorage.getItem('haru-lang');}if(l!=='en'&&l!=='pt'){var a=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'pt'];l='pt';for(var i=0;i<a.length;i++){if(a[i]==='en'||String(a[i]).indexOf('en-')===0){l='en';break;}}}d.setAttribute('data-lang',l);d.lang=l==='en'?'en':'pt-BR';localStorage.setItem('haru-lang',l);}catch(e){}})();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") || undefined;
   // `suppressHydrationWarning` é necessário porque o bootScript abaixo aplica
   // `data-theme`/`data-lang` no <html> antes da hidratação, então esses
   // atributos não batem com o HTML gerado pelo servidor.
@@ -36,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="color-scheme" content="light only" />
       </head>
       <body>
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: bootScript }} />
         <I18nProvider>
           <CartProvider>
             <VisitBeacon />

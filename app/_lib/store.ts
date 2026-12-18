@@ -163,13 +163,17 @@ export function findOrderByReference(reference: string) {
     .then((row) => (row ? mapOrder(row) : undefined));
 }
 
-export async function listOrders(paymentStatus = ""): Promise<OrderRecord[]> {
+export async function listOrders(paymentStatus = "", limit = 500): Promise<OrderRecord[]> {
+  const capped = Math.max(1, Math.min(5000, Math.floor(limit)));
   const rows = paymentStatus
     ? await db.all<OrderRow>(
-        `SELECT ${ORDER_COLUMNS} FROM orders WHERE payment_status=? ORDER BY created_at DESC`,
-        [paymentStatus],
+        `SELECT ${ORDER_COLUMNS} FROM orders WHERE payment_status=? ORDER BY created_at DESC LIMIT ?`,
+        [paymentStatus, capped],
       )
-    : await db.all<OrderRow>(`SELECT ${ORDER_COLUMNS} FROM orders ORDER BY created_at DESC`);
+    : await db.all<OrderRow>(
+        `SELECT ${ORDER_COLUMNS} FROM orders ORDER BY created_at DESC LIMIT ?`,
+        [capped],
+      );
   return rows.map(mapOrder);
 }
 
@@ -202,7 +206,7 @@ export async function updateOrderPayment(
     setParams.push(attachPaymentId);
   }
   const { changes } = await db.run(
-    `UPDATE orders SET ${sets.join(",")} WHERE ${where.join(" OR ")}`,
+    `UPDATE orders SET ${sets.join(",")} WHERE ${where.join(" AND ")}`,
     [...setParams, ...whereParams],
   );
   return changes;
@@ -323,13 +327,17 @@ export interface OrderSummary {
   whatsapp: string;
 }
 
-export async function listOrderSummaries(): Promise<OrderSummary[]> {
+export async function listOrderSummaries(limit = 5000): Promise<OrderSummary[]> {
+  const capped = Math.max(1, Math.min(20000, Math.floor(limit)));
   const rows = await db.all<{
     session_id: string;
     payment_status: string;
     email: string;
     whatsapp: string;
-  }>("SELECT session_id,payment_status,email,whatsapp FROM orders");
+  }>(
+    "SELECT session_id,payment_status,email,whatsapp FROM orders ORDER BY created_at DESC LIMIT ?",
+    [capped],
+  );
   return rows.map((row) => ({
     sessionId: row.session_id,
     paymentStatus: row.payment_status,

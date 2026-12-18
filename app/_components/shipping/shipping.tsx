@@ -29,20 +29,18 @@ export default function Shipping({ slug }: { slug: string }) {
     let located = false;
     setLoading(true);
     try {
-      const response = await fetch(
-        `https://viacep.com.br/ws/${cepDigits}/json/`,
-        { signal: AbortSignal.timeout(8000) },
-      );
+      const response = await fetch(`/api/postal/${cepDigits}`);
+      if (response.status === 404) throw new Error("miss");
       if (!response.ok) throw new Error("network");
-      const data = await response.json();
-      if (!data || data.erro) throw new Error("miss");
-      const uf = String(data.uf || "").toUpperCase();
+      const data = (await response.json()) as { ok?: boolean; city?: string; state?: string };
+      if (!data?.ok) throw new Error("network");
+      const uf = String(data.state || "").toUpperCase();
       located = true;
       const quote = await quoteFrete(cepDigits, uf, [{ slug, qty: 1 }]);
       setLive(quote.live);
       setResult(
         quote.rates.length
-          ? { city: data.localidade || "", uf, rates: quote.rates }
+          ? { city: data.city || "", uf, rates: quote.rates }
           : { error: "ship.none" },
       );
     } catch (error) {

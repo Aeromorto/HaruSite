@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import { createVisit, type VisitInput } from "@/app/_lib/store";
+import { originOk } from "@/app/_lib/pay";
+import { clientIp, rateLimit, tooManyRequests } from "@/app/_lib/rateLimit";
 
 const KINDS = new Set(["visit", "product_view", "cart", "checkout"]);
 
 export async function POST(request: Request) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false }, { status: 403 });
+  }
+  const limited = await rateLimit(`track:${clientIp(request)}`, 120, 60_000);
+  if (!limited.ok) return tooManyRequests("rate", limited.retryAfter);
   const data = (await request.json().catch(() => null)) as {
     sessionId?: unknown;
     kind?: unknown;

@@ -31,21 +31,38 @@ function cents(value: unknown): number {
  */
 export async function reconcilePayment(payment: Record<string, unknown>): Promise<boolean> {
   const reference = text(payment.external_reference, 80);
-  if (!reference.startsWith("haru-")) return false;
+  if (!/^haru-[a-f0-9]{12,40}$/.test(reference)) return false;
   const paymentId = text(payment.id, 40);
+  if (!paymentId) return false;
   const status = text(payment.status || "pending", 40);
   const detail = text(payment.status_detail, 180);
+  const paidCents = cents(payment.transaction_amount);
+  const currency = text(payment.currency_id, 8).toUpperCase();
+  if (currency && currency !== "BRL") return false;
 
-  const updated = await updateOrderPayment(
-    { reference, ...(paymentId ? { paymentId } : {}) },
-    status,
-    detail,
-    paymentId,
-  );
-  if (updated > 0) {
-    if (status === "approved") await notifyPaid(reference);
-    return true;
+  const existing = await findOrderByReference(reference);
+  if (existing) {
+    if (paidCents !== existing.totalCents) return false;
+    if (existing.paymentId && existing.paymentId !== paymentId) return false;
+    if ((payment.live_mode === true) !== existing.live) return false;
+    if (
+      existing.paymentStatus === status &&
+      existing.statusDetail === detail &&
+      (!existing.paymentId || existing.paymentId === paymentId)
+    ) {
+      return true;
+    }
+    const updated = await updateOrderPayment({ reference }, status, detail, paymentId);
+    if (updated > 0) {
+      if (status === "approved" && existing.paymentStatus !== "approved") {
+        await notifyPaid(reference);
+      }
+      return true;
+    }
+    return false;
   }
+
+  if (paidCents <= 0) return false;
 
   const payer = record(payment.payer);
   const info = record(payment.additional_info);
@@ -69,7 +86,10 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     }
   }
 
-  const totalCents = cents(payment.transaction_amount) || productCents + shippingCents;
+  const totalCents = paidCents || productCents + shippingCents;
+  if (totalCents > productCents + shippingCents) {
+    shippingCents += totalCents - (productCents + shippingCents);
+  }
   const subtotalCents = lines.length ? productCents : Math.max(0, totalCents - shippingCents);
   const discountCents = Math.max(0, subtotalCents + shippingCents - totalCents);
   const name = text(
@@ -109,7 +129,7 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     await createOrder(input);
   } catch {
     // Outra requisição pode ter criado o pedido no mesmo instante.
-    await updateOrderPayment({ reference, ...(paymentId ? { paymentId } : {}) }, status, detail, paymentId);
+    await updateOrderPayment({ reference }, status, detail, paymentId);
   }
   if (status === "approved") await notifyPaid(reference);
   return true;

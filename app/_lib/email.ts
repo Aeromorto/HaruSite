@@ -154,7 +154,7 @@ async function sendTemplate(input: {
       console.error(`Resend: falha ao enviar ${label}`, error.name, error.message);
       return null;
     }
-    console.info(`Resend: ${label} enviado`, { id: data?.id, to, idempotencyKey });
+    console.info(`Resend: ${label} enviado`, { id: data?.id, idempotencyKey });
     return data?.id ?? null;
   } catch (error) {
     console.error(`Resend: erro ao enviar ${label}`, error instanceof Error ? error.message : error);
@@ -222,7 +222,7 @@ export async function sendNewsletterConfirmation(input: {
     templateId,
     to,
     subject: "Confirme sua inscrição nas Cartas",
-    variables: { CONFIRM_URL: input.confirmUrl, LOJA_URL: siteUrl() },
+    variables: { CONFIRM_URL: esc(input.confirmUrl), LOJA_URL: siteUrl() },
     idempotencyKey: `haru-cartas-confirm-${tokenDigest(input.token)}`,
     label: "cartas confirmação",
   });
