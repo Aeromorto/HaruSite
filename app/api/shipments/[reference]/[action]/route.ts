@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/app/_lib/adminAuth";
 import { HttpError, jsonError } from "@/app/_lib/http";
+import { originOk } from "@/app/_lib/pay";
 import {
   buyShipment,
   generateShipment,
@@ -9,9 +10,12 @@ import {
 } from "@/app/_lib/shipments";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ reference: string; action: string }> },
 ) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
+  }
   if (!(await isAdmin())) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }

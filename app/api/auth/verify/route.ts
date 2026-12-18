@@ -148,7 +148,7 @@ export async function POST(request: Request) {
     if (!result) {
       return htmlPage(400, preview.lang, failPage(preview.lang));
     }
-    const response = NextResponse.redirect(new URL("/?acesso=1", request.url), 303);
+    const response = NextResponse.redirect(new URL("/?acesso=1", siteUrl()), 303);
     setCustomerCookie(response, result.sessionToken);
     return response;
   } catch (error) {

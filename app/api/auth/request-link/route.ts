@@ -8,11 +8,14 @@ import {
 } from "@/app/_lib/customers";
 import { sendAccessLink, siteUrl } from "@/app/_lib/email";
 import { originOk } from "@/app/_lib/pay";
+import { clientIp, rateLimit, tooManyRequests } from "@/app/_lib/rateLimit";
 
 export async function POST(request: Request) {
   if (!originOk(request)) {
     return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
   }
+  const limited = await rateLimit(`request-link:${clientIp(request)}`, 20, 15 * 60_000);
+  if (!limited.ok) return tooManyRequests("rate", limited.retryAfter);
   const data = (await request.json().catch(() => null)) as {
     email?: unknown;
     whatsapp?: unknown;

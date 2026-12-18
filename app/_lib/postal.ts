@@ -2,6 +2,8 @@ import { HttpError } from "./http";
 
 export interface PostalAddress {
   cep: string;
+  street: string;
+  district: string;
   city: string;
   state: string;
   shippingAvailable: boolean;
@@ -48,6 +50,8 @@ export async function lookupCep(cep: string): Promise<PostalAddress> {
     if (!response.ok) throw new Error("upstream");
     const data = (await response.json()) as {
       erro?: unknown;
+      logradouro?: unknown;
+      bairro?: unknown;
       localidade?: unknown;
       uf?: unknown;
     };
@@ -59,6 +63,8 @@ export async function lookupCep(cep: string): Promise<PostalAddress> {
       throw new Error("invalid response");
     const address: PostalAddress = {
       cep,
+      street: typeof data.logradouro === "string" ? data.logradouro : "",
+      district: typeof data.bairro === "string" ? data.bairro : "",
       city: data.localidade,
       state: String(data.uf),
       shippingAvailable: false,

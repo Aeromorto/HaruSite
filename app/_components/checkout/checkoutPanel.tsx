@@ -187,26 +187,26 @@ export default function CheckoutPanel({
     setBusy(true);
     setNote("");
     try {
-      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-      const data = (await response.json()) as {
-        erro?: boolean;
-        logradouro?: string;
-        bairro?: string;
-        localidade?: string;
-        uf?: string;
-      };
-      if (data.erro) {
-        setNote(t("product.cepMiss"));
+      const response = await fetch(`/api/postal/${cep}`);
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        street?: string;
+        district?: string;
+        city?: string;
+        state?: string;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        setNote(t(response.status === 404 ? "product.cepMiss" : "product.cepNet"));
         return;
       }
-      const uf = String(data.uf || "").toUpperCase();
+      const uf = String(data.state || "").toUpperCase();
       setAddress((prev) => ({
         ...prev,
         cep,
-        street: data.logradouro || prev.street,
-        district: data.bairro || prev.district,
-        city: data.localidade || prev.city,
-        uf: data.uf || prev.uf,
+        street: data.street || prev.street,
+        district: data.district || prev.district,
+        city: data.city || prev.city,
+        uf: data.state || prev.uf,
       }));
       if (uf.length === 2) await loadRates(cep, uf);
     } catch {

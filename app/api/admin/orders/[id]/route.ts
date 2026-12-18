@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { isAdmin } from "@/app/_lib/adminAuth";
+import { originOk } from "@/app/_lib/pay";
 import { findOrderById, updateShippingStatus } from "@/app/_lib/store";
 import { sendOrderEmail } from "@/app/_lib/email";
 import { findShipment } from "@/app/_lib/shipments";
@@ -7,6 +8,9 @@ import { findShipment } from "@/app/_lib/shipments";
 const SHIPPING = new Set(["pending", "preparing", "shipped", "delivered", "cancelled"]);
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
+  }
   if (!(await isAdmin())) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }

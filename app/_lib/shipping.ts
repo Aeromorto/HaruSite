@@ -62,14 +62,6 @@ export interface ShippingQuote {
 
 const CACHE_SECONDS = 10 * 60;
 
-const ZONES: Record<string, string[]> = {
-  se: ["SP", "RJ", "ES", "MG"],
-  s: ["PR", "SC", "RS"],
-  co: ["DF", "GO", "MT", "MS"],
-  ne: ["BA", "SE", "AL", "PE", "PB", "RN", "CE", "PI", "MA"],
-  n: ["AM", "PA", "AC", "RO", "RR", "AP", "TO"],
-};
-
 const ZONE_RATE: Record<
   string,
   { pac: number; sedex: number; pacDays: [number, number]; sedexDays: [number, number] }
@@ -81,11 +73,6 @@ const ZONE_RATE: Record<
   n: { pac: 3290, sedex: 4990, pacDays: [8, 14], sedexDays: [5, 8] },
 };
 
-function zoneFromUf(uf: string): string {
-  const value = uf.toUpperCase();
-  return Object.keys(ZONES).find((key) => ZONES[key].includes(value)) ?? "se";
-}
-
 /** Estimativa sem credenciais: usa a primeira faixa do CEP para aproximar a região. */
 function zoneFromCep(cep: string): string {
   const first = cep.slice(0, 1);
@@ -96,8 +83,8 @@ function zoneFromCep(cep: string): string {
   return "se";
 }
 
-function estimateRates(cep: string, uf: string, items: QuoteItem[]): ShippingRate[] {
-  const base = ZONE_RATE[uf ? zoneFromUf(uf) : zoneFromCep(cep)];
+function estimateRates(cep: string, items: QuoteItem[]): ShippingRate[] {
+  const base = ZONE_RATE[zoneFromCep(cep)];
   const weight = items.reduce(
     (sum, item) => sum + (getProduct(item.slug)?.weight ?? 1) * item.quantity,
     0,
@@ -297,7 +284,7 @@ export async function quoteShipping(
   input: QuoteItem[],
 ): Promise<ShippingQuote> {
   if (!realShippingConfigured()) {
-    return { rates: estimateRates(cep, uf, input), live: false };
+    return { rates: estimateRates(cep, input), live: false };
   }
   const rates = await detailedQuote(cep, input);
   return {

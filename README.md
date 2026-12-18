@@ -94,7 +94,7 @@ volta em `/api/melhor-envio/callback`.
 | `MP_ACCESS_TOKEN` | Token do servidor. Nunca no navegador nem no Git. |
 | `MP_MODE` | `test` ou `live`. |
 | `MP_PUBLIC_BASE` | URL `https` pública, só para o webhook. |
-| `MP_WEBHOOK_SECRET` | Opcional: confere o HMAC do webhook. |
+| `MP_WEBHOOK_SECRET` | Obrigatório em produção/live: confere o HMAC e a janela de tempo do webhook. Sem ele, o webhook é recusado em produção. |
 
 Chave que começa com `TEST-` fica em teste mesmo com `MP_MODE=live`. Cobrança
 real só acontece com chave de produção e `MP_MODE=live`. Sem chave, a loja e o

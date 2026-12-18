@@ -1,8 +1,15 @@
 import { after, NextResponse } from "next/server";
 import { normalizeEmail, startNewsletterSignup, validEmail, type NewsletterLang } from "@/app/_lib/newsletter";
 import { sendNewsletterConfirmation, siteUrl } from "@/app/_lib/email";
+import { originOk } from "@/app/_lib/pay";
+import { clientIp, rateLimit, tooManyRequests } from "@/app/_lib/rateLimit";
 
 export async function POST(request: Request) {
+  if (!originOk(request)) {
+    return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
+  }
+  const limited = await rateLimit(`newsletter:${clientIp(request)}`, 20, 15 * 60_000);
+  if (!limited.ok) return tooManyRequests("rate", limited.retryAfter);
   const data = (await request.json().catch(() => null)) as {
     email?: unknown;
     lang?: unknown;

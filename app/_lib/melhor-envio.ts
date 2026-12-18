@@ -1,4 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import { db } from "./db";
 import { HttpError } from "./http";
 
@@ -25,6 +30,40 @@ interface TokenRow {
 
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const env = (name: string) => (process.env[name] || "").trim();
+
+function tokenKey(): Buffer {
+  const raw = env("TOKEN_ENCRYPTION_KEY") || env("ADMIN_SESSION_SECRET");
+  if (!raw) {
+    throw new HttpError(503, "config", "TOKEN_ENCRYPTION_KEY não configurada");
+  }
+  return createHash("sha256").update(`haru-oauth:${raw}`).digest();
+}
+
+/** Tokens OAuth nunca ficam em texto puro no banco. */
+export function encryptToken(plain: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", tokenKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
+}
+
+export function decryptToken(value: string): string {
+  if (!value.startsWith("enc:v1:")) return value;
+  const parts = value.split(":");
+  if (parts.length !== 5) throw new HttpError(503, "config", "Token OAuth inválido");
+  try {
+    const iv = Buffer.from(parts[2], "base64url");
+    const tag = Buffer.from(parts[3], "base64url");
+    const data = Buffer.from(parts[4], "base64url");
+    const decipher = createDecipheriv("aes-256-gcm", tokenKey(), iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(503, "config", "Falha ao decifrar token OAuth");
+  }
+}
 
 export function environment(): keyof typeof HOSTS {
   const value = env("MELHOR_ENVIO_ENV") || "sandbox";
@@ -107,6 +146,7 @@ export async function finishAuthorization(code: string, state: string): Promise<
 
 async function requestToken(fields: Record<string, string>): Promise<string> {
   const current = environment();
+  tokenKey();
   let data: { access_token?: string; refresh_token?: string; expires_in?: number };
   try {
     const response = await fetch(`${HOSTS[current]}/oauth/token`, {
@@ -138,8 +178,8 @@ async function requestToken(fields: Record<string, string>): Promise<string> {
      refresh_token=excluded.refresh_token, expires_at=excluded.expires_at`,
     [
       current,
-      data.access_token,
-      data.refresh_token,
+      encryptToken(data.access_token),
+      encryptToken(data.refresh_token),
       Date.now() + data.expires_in * 1000,
     ],
   );
@@ -163,11 +203,23 @@ function refresh(row: TokenRow): Promise<string> {
   return refreshing;
 }
 
-function tokenRow(): Promise<TokenRow | undefined> {
-  return db.first<TokenRow>(
+async function tokenRow(): Promise<TokenRow | undefined> {
+  const current = environment();
+  const row = await db.first<TokenRow>(
     "SELECT access_token,refresh_token,expires_at FROM oauth_tokens WHERE environment=?",
-    [environment()],
+    [current],
   );
+  if (!row) return undefined;
+  const access = decryptToken(row.access_token);
+  const refresh = decryptToken(row.refresh_token);
+  if (row.access_token !== access || row.refresh_token !== refresh) {
+    // Migra registros legados em texto puro assim que são lidos.
+    await db.run(
+      "UPDATE oauth_tokens SET access_token=?,refresh_token=? WHERE environment=?",
+      [encryptToken(access), encryptToken(refresh), current],
+    );
+  }
+  return { access_token: access, refresh_token: refresh, expires_at: row.expires_at };
 }
 
 async function token(): Promise<string> {
@@ -220,7 +272,8 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
     throw new UnknownOutcomeError("Resposta inválida do Melhor Envio");
   }
   if (response.status === 400 || response.status === 422) {
-    throw new HttpError(422, "upstream", { message: "Melhor Envio recusou os dados", details: data });
+    console.warn(`Melhor Envio recusou os dados em ${path} (HTTP ${response.status})`);
+    throw new HttpError(422, "upstream", "Melhor Envio recusou os dados");
   }
   if (!response.ok) throw new HttpError(503, "upstream", "Melhor Envio recusou a requisição");
   return data as T;

@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export default function AdminLoginPage() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
@@ -18,7 +20,8 @@ export default function AdminLoginPage() {
       setError(response.status === 503 ? "Defina ADMIN_PASSWORD e ADMIN_SESSION_SECRET no .env." : "Senha incorreta.");
       return;
     }
-    window.location.href = "/admin";
+    router.push("/admin");
+    router.refresh();
   }
 
   return (

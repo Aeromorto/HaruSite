@@ -17,11 +17,14 @@ import { currentCustomerSession } from "@/app/_lib/customerSession";
 import { createOrder, findOrderByReference } from "@/app/_lib/store";
 import { sendOrderEmail } from "@/app/_lib/email";
 import { catalogQuoteItems, selectedShipping } from "@/app/_lib/shipping";
+import { clientIp, rateLimit, tooManyRequests } from "@/app/_lib/rateLimit";
 
 export async function POST(request: Request) {
   if (!originOk(request)) {
     return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
   }
+  const limited = await rateLimit(`pay-process:${clientIp(request)}`, 20, 10 * 60_000);
+  if (!limited.ok) return tooManyRequests("rate", limited.retryAfter);
   const session = await currentCustomerSession().catch(() => null);
   if (!session) {
     return NextResponse.json({ ok: false, error: "auth" }, { status: 401 });

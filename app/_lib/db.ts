@@ -100,6 +100,7 @@ class RestDatabase implements Database {
           },
           body: JSON.stringify({ sql, params }),
           cache: "no-store",
+          signal: AbortSignal.timeout(8_000),
         },
       );
     } catch {
