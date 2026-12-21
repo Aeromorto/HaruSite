@@ -5,7 +5,7 @@ export default function AdminNotFound() {
     <>
       <h1>Não encontrado</h1>
       <p>
-        <Link href="/admin/orders">Voltar aos pedidos</Link>
+        <Link href="/orders">Voltar aos pedidos</Link>
       </p>
     </>
   );

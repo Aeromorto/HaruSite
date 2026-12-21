@@ -56,7 +56,12 @@ Variáveis do D1:
 
 ## Admin
 
-`http://localhost:3000/admin`
+Produção: `https://admin.harunaturais.com.br`  
+Local: `http://admin.localhost:3000` (acessar `localhost:3000/admin` redireciona para lá).
+
+O domínio público redireciona `/admin` e `/admin/*` para o subdomínio
+administrativo; no subdomínio, as URLs ficam sem o prefixo (`/`, `/orders`,
+`/login`). O `proxy.ts` reescreve essas rotas para `app/admin/` internamente.
 
 A senha é `ADMIN_PASSWORD` no `.env`. Sem `ADMIN_PASSWORD` e
 `ADMIN_SESSION_SECRET`, o login responde 503.

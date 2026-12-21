@@ -42,7 +42,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <Link href="/admin/orders" className="text-sm underline">
+      <Link href="/orders" className="text-sm underline">
         Voltar aos pedidos
       </Link>
       <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">{order.reference}</h1>

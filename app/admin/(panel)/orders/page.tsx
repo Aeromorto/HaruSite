@@ -20,7 +20,7 @@ export default async function OrdersPage({
         {PAYMENT_FILTERS.map((value) => (
           <Link
             key={value || "all"}
-            href={value ? `/admin/orders?status=${value}` : "/admin/orders"}
+            href={value ? `/orders?status=${value}` : "/orders"}
             aria-current={value === current ? "page" : undefined}
           >
             {value ? PAYMENT_LABEL[value] || value : "Todos"}
@@ -43,7 +43,7 @@ export default async function OrdersPage({
             {orders.map((order) => (
               <tr key={order.id} className="border-b border-black/10">
                 <td className="py-2 pr-3">
-                  <Link href={`/admin/orders/${order.id}`} className="underline">
+                  <Link href={`/orders/${order.id}`} className="underline">
                     {new Date(order.createdAt).toLocaleString("pt-BR")}
                   </Link>
                 </td>

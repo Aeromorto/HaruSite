@@ -40,7 +40,7 @@ export default async function AdminHome() {
           <ul className="flex flex-col gap-2 text-sm">
             {[...byPayment.entries()].map(([status, count]) => (
               <li key={status} className="flex justify-between border-b border-black/10 py-1">
-                <Link href={`/admin/orders?status=${status}`}>{PAYMENT_LABEL[status] || status}</Link>
+                <Link href={`/orders?status=${status}`}>{PAYMENT_LABEL[status] || status}</Link>
                 <span>{count}</span>
               </li>
             ))}

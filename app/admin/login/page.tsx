@@ -20,7 +20,7 @@ export default function AdminLoginPage() {
       setError(response.status === 503 ? "Defina ADMIN_PASSWORD e ADMIN_SESSION_SECRET no .env." : "Senha incorreta.");
       return;
     }
-    router.push("/admin");
+    router.push("/");
     router.refresh();
   }
 
