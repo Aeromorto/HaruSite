@@ -68,9 +68,12 @@ A senha é `ADMIN_PASSWORD` no `.env`. Sem `ADMIN_PASSWORD` e
 
 O painel mostra:
 
-- pedidos, com e-mail, WhatsApp, endereço, itens, frete, status de pagamento e
-  de envio
-- totais por status, com filtro
+- resumo com pedidos aprovados no mês, aguardando pagamento, pagos para
+  enviar, ticket médio e últimos pedidos
+- pedidos com busca, filtros por pagamento/envio/período, paginação, exportação
+  CSV e detalhe com dados do cliente, itens, etiqueta/rastreio e status de envio
+- clientes com total de pedidos, total gasto, busca, exportação CSV e histórico
+- newsletter com confirmados/pendentes/descadastrados, busca e exportação CSV
 - sessões que abriram o site, cestas com produto e sem compra, e quem viu
   produto sem comprar
 

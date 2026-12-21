@@ -33,6 +33,8 @@ export function AdminNav({ siteUrl }: { siteUrl: string }) {
       <nav className="flex flex-wrap gap-4 text-sm">
         <Link href="/">Resumo</Link>
         <Link href="/orders">Pedidos</Link>
+        <Link href="/customers">Clientes</Link>
+        <Link href="/newsletter">Newsletter</Link>
         <Link href="/analytics">Cestas e visitas</Link>
         <a href={siteUrl}>Ver a loja</a>
         <form action="/api/admin/logout" method="post">

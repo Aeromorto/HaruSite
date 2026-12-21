@@ -345,3 +345,346 @@ export async function listOrderSummaries(limit = 5000): Promise<OrderSummary[]> 
     whatsapp: row.whatsapp,
   }));
 }
+
+export interface OrderFilters {
+  q?: string;
+  paymentStatus?: string;
+  shippingStatus?: string;
+  from?: string;
+  to?: string;
+}
+
+function orderWhere(filters: OrderFilters) {
+  const where: string[] = [];
+  const params: SqlParam[] = [];
+  const q = (filters.q || "").trim();
+  if (q) {
+    const like = `%${q}%`;
+    where.push("(reference LIKE ? OR email LIKE ? OR name LIKE ? OR whatsapp LIKE ? OR id LIKE ? OR payment_id LIKE ?)");
+    params.push(like, like, like, like, like, like);
+  }
+  if (filters.paymentStatus) {
+    where.push("payment_status=?");
+    params.push(filters.paymentStatus);
+  }
+  if (filters.shippingStatus) {
+    where.push("shipping_status=?");
+    params.push(filters.shippingStatus);
+  }
+  if (filters.from) {
+    where.push("created_at>=?");
+    params.push(`${filters.from}T00:00:00.000Z`);
+  }
+  if (filters.to) {
+    where.push("created_at<=?");
+    params.push(`${filters.to}T23:59:59.999Z`);
+  }
+  return { sql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+}
+
+export interface OrderPage {
+  orders: OrderRecord[];
+  total: number;
+  page: number;
+  pages: number;
+  pageSize: number;
+}
+
+export async function listOrdersPage(
+  filters: OrderFilters & { page?: number; pageSize?: number },
+): Promise<OrderPage> {
+  const pageSize = Math.max(1, Math.min(200, Math.floor(filters.pageSize || 25)));
+  const where = orderWhere(filters);
+  const countRow = await db.first<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM orders ${where.sql}`,
+    where.params,
+  );
+  const total = Number(countRow?.total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.max(1, Math.min(pages, Math.floor(filters.page || 1)));
+  const rows = await db.all<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM orders ${where.sql} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+    [...where.params, pageSize, (page - 1) * pageSize],
+  );
+  return { orders: rows.map(mapOrder), total, page, pages, pageSize };
+}
+
+export async function listOrdersForExport(filters: OrderFilters, limit = 5000): Promise<OrderRecord[]> {
+  const where = orderWhere(filters);
+  const capped = Math.max(1, Math.min(20000, Math.floor(limit)));
+  const rows = await db.all<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM orders ${where.sql} ORDER BY created_at DESC LIMIT ?`,
+    [...where.params, capped],
+  );
+  return rows.map(mapOrder);
+}
+
+export interface OrderStats {
+  total: number;
+  byPayment: { status: string; count: number; totalCents: number }[];
+  byShipping: { status: string; count: number }[];
+  paidCount: number;
+  paidCents: number;
+  monthPaidCount: number;
+  monthPaidCents: number;
+  pendingPayment: number;
+  toShip: number;
+}
+
+export async function getOrderStats(): Promise<OrderStats> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [paymentRows, shippingRows, toShipRow, monthRow] = await Promise.all([
+    db.all<{ payment_status: string; count: number; total_cents: number }>(
+      `SELECT payment_status, COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total_cents
+       FROM orders GROUP BY payment_status`,
+    ),
+    db.all<{ shipping_status: string; count: number }>(
+      "SELECT shipping_status, COUNT(*) AS count FROM orders GROUP BY shipping_status",
+    ),
+    db.first<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM orders
+       WHERE payment_status IN ('approved','authorized') AND shipping_status IN ('pending','preparing')`,
+    ),
+    db.first<{ count: number; total_cents: number }>(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total_cents FROM orders
+       WHERE payment_status IN ('approved','authorized') AND created_at>=?`,
+      [monthStart.toISOString()],
+    ),
+  ]);
+  const byPayment = paymentRows.map((row) => ({
+    status: row.payment_status,
+    count: Number(row.count),
+    totalCents: Number(row.total_cents),
+  }));
+  const paid = byPayment.filter((row) => row.status === "approved" || row.status === "authorized");
+  const total = byPayment.reduce((sum, row) => sum + row.count, 0);
+  return {
+    total,
+    byPayment,
+    byShipping: shippingRows.map((row) => ({ status: row.shipping_status, count: Number(row.count) })),
+    paidCount: paid.reduce((sum, row) => sum + row.count, 0),
+    paidCents: paid.reduce((sum, row) => sum + row.totalCents, 0),
+    monthPaidCount: Number(monthRow?.count ?? 0),
+    monthPaidCents: Number(monthRow?.total_cents ?? 0),
+    pendingPayment: byPayment.find((row) => row.status === "pending")?.count ?? 0,
+    toShip: Number(toShipRow?.count ?? 0),
+  };
+}
+
+export interface AdminCustomer {
+  id: string;
+  email: string;
+  name: string;
+  whatsapp: string;
+  addressJson: string;
+  createdAt: string;
+  updatedAt: string;
+  ordersCount: number;
+  paidOrders: number;
+  totalSpentCents: number;
+  lastOrderAt: string;
+}
+
+interface CustomerAggregateRow {
+  id: string;
+  email: string;
+  name: string;
+  whatsapp: string;
+  address_json: string;
+  created_at: string;
+  updated_at: string;
+  orders_count: number;
+  paid_orders: number;
+  total_spent_cents: number;
+  last_order_at: string | null;
+}
+
+const CUSTOMER_AGG_SELECT = `SELECT c.id,c.email,c.name,c.whatsapp,c.address_json,c.created_at,c.updated_at,
+  COUNT(o.id) AS orders_count,
+  COALESCE(SUM(CASE WHEN o.payment_status IN ('approved','authorized') THEN 1 ELSE 0 END),0) AS paid_orders,
+  COALESCE(SUM(CASE WHEN o.payment_status IN ('approved','authorized') THEN o.total_cents ELSE 0 END),0) AS total_spent_cents,
+  MAX(o.created_at) AS last_order_at
+  FROM customers c LEFT JOIN orders o ON o.customer_id=c.id`;
+
+function mapAdminCustomer(row: CustomerAggregateRow): AdminCustomer {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    whatsapp: row.whatsapp,
+    addressJson: row.address_json,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ordersCount: Number(row.orders_count ?? 0),
+    paidOrders: Number(row.paid_orders ?? 0),
+    totalSpentCents: Number(row.total_spent_cents ?? 0),
+    lastOrderAt: row.last_order_at || "",
+  };
+}
+
+export async function listCustomersPage(filters: { q?: string; page?: number; pageSize?: number }) {
+  const pageSize = Math.max(1, Math.min(200, Math.floor(filters.pageSize || 25)));
+  const q = (filters.q || "").trim();
+  const where = q ? "WHERE c.email LIKE ? OR c.name LIKE ? OR c.whatsapp LIKE ?" : "";
+  const like = `%${q}%`;
+  const params: SqlParam[] = q ? [like, like, like] : [];
+  const countRow = await db.first<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM customers c ${where}`,
+    params,
+  );
+  const total = Number(countRow?.total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.max(1, Math.min(pages, Math.floor(filters.page || 1)));
+  const rows = await db.all<CustomerAggregateRow>(
+    `${CUSTOMER_AGG_SELECT} ${where} GROUP BY c.id ORDER BY c.created_at DESC LIMIT ? OFFSET ?`,
+    [...params, pageSize, (page - 1) * pageSize],
+  );
+  return { customers: rows.map(mapAdminCustomer), total, page, pages, pageSize };
+}
+
+export async function listCustomersForExport(q = "", limit = 5000): Promise<AdminCustomer[]> {
+  const query = q.trim();
+  const where = query ? "WHERE c.email LIKE ? OR c.name LIKE ? OR c.whatsapp LIKE ?" : "";
+  const like = `%${query}%`;
+  const params: SqlParam[] = query ? [like, like, like] : [];
+  const rows = await db.all<CustomerAggregateRow>(
+    `${CUSTOMER_AGG_SELECT} ${where} GROUP BY c.id ORDER BY c.created_at DESC LIMIT ?`,
+    [...params, Math.max(1, Math.min(20000, Math.floor(limit)))],
+  );
+  return rows.map(mapAdminCustomer);
+}
+
+export async function findAdminCustomer(id: string): Promise<AdminCustomer | undefined> {
+  const row = await db.first<CustomerAggregateRow>(
+    `${CUSTOMER_AGG_SELECT} WHERE c.id=? GROUP BY c.id`,
+    [id],
+  );
+  return row ? mapAdminCustomer(row) : undefined;
+}
+
+export async function listOrdersByCustomer(customerId: string, limit = 100): Promise<OrderRecord[]> {
+  const rows = await db.all<OrderRow>(
+    `SELECT ${ORDER_COLUMNS} FROM orders WHERE customer_id=? ORDER BY created_at DESC LIMIT ?`,
+    [customerId, Math.max(1, Math.min(1000, Math.floor(limit)))],
+  );
+  return rows.map(mapOrder);
+}
+
+export interface AdminNewsletterSignup {
+  id: string;
+  email: string;
+  lang: string;
+  status: string;
+  createdAt: string;
+  confirmedAt: string;
+  updatedAt: string;
+}
+
+interface NewsletterAdminRow {
+  id: string;
+  email: string;
+  lang: string;
+  status: string;
+  created_at: string;
+  confirmed_at: string | null;
+  updated_at: string;
+}
+
+function mapNewsletter(row: NewsletterAdminRow): AdminNewsletterSignup {
+  return {
+    id: row.id,
+    email: row.email,
+    lang: row.lang,
+    status: row.status,
+    createdAt: row.created_at,
+    confirmedAt: row.confirmed_at || "",
+    updatedAt: row.updated_at,
+  };
+}
+
+function newsletterWhere(filters: { q?: string; status?: string }) {
+  const where: string[] = [];
+  const params: SqlParam[] = [];
+  const q = (filters.q || "").trim();
+  if (q) {
+    where.push("email LIKE ?");
+    params.push(`%${q}%`);
+  }
+  if (filters.status) {
+    where.push("status=?");
+    params.push(filters.status);
+  }
+  return { sql: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+}
+
+export async function listNewsletterPage(filters: { q?: string; status?: string; page?: number; pageSize?: number }) {
+  const pageSize = Math.max(1, Math.min(200, Math.floor(filters.pageSize || 50)));
+  const where = newsletterWhere(filters);
+  const countRow = await db.first<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM newsletter_signups ${where.sql}`,
+    where.params,
+  );
+  const total = Number(countRow?.total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.max(1, Math.min(pages, Math.floor(filters.page || 1)));
+  const rows = await db.all<NewsletterAdminRow>(
+    `SELECT id,email,lang,status,created_at,confirmed_at,updated_at
+     FROM newsletter_signups ${where.sql} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+    [...where.params, pageSize, (page - 1) * pageSize],
+  );
+  return { signups: rows.map(mapNewsletter), total, page, pages, pageSize };
+}
+
+export async function listNewsletterForExport(filters: { q?: string; status?: string }, limit = 5000) {
+  const where = newsletterWhere(filters);
+  const rows = await db.all<NewsletterAdminRow>(
+    `SELECT id,email,lang,status,created_at,confirmed_at,updated_at
+     FROM newsletter_signups ${where.sql} ORDER BY created_at DESC LIMIT ?`,
+    [...where.params, Math.max(1, Math.min(20000, Math.floor(limit)))],
+  );
+  return rows.map(mapNewsletter);
+}
+
+export async function newsletterStatusCounts() {
+  const rows = await db.all<{ status: string; count: number }>(
+    "SELECT status, COUNT(*) AS count FROM newsletter_signups GROUP BY status",
+  );
+  const counts: Record<string, number> = { pending: 0, confirmed: 0, unsubscribed: 0 };
+  for (const row of rows) counts[row.status] = Number(row.count);
+  return counts;
+}
+
+export interface AdminShipment {
+  reference: string;
+  environment: string;
+  status: string;
+  tracking: string;
+  priceCents: number | null;
+  updatedAt: string;
+}
+
+export async function findShipmentRecord(reference: string): Promise<AdminShipment | undefined> {
+  const row = await db.first<{
+    reference: string;
+    environment: string;
+    status: string;
+    tracking: string | null;
+    price_cents: number | null;
+    updated_at: string;
+  }>(
+    `SELECT reference,environment,status,tracking,price_cents,updated_at
+     FROM shipments WHERE reference=? ORDER BY updated_at DESC LIMIT 1`,
+    [reference],
+  );
+  if (!row) return undefined;
+  return {
+    reference: row.reference,
+    environment: row.environment,
+    status: row.status,
+    tracking: row.tracking || "",
+    priceCents: row.price_cents,
+    updatedAt: row.updated_at,
+  };
+}

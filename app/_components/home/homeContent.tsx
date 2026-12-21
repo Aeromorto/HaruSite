@@ -129,7 +129,7 @@ export default function HomeContent() {
           >
             <a
               className="btn btn-outline border-white/60 text-white hover:bg-white hover:text-forest font-light gap-2 px-5"
-              href="mailto:contato@harunaturais.com.br"
+              href="mailto:suporte@harunaturais.com.br"
               aria-label={t("contact.emailAria")}
             >
               <Mail size={16} />
