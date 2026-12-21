@@ -18,10 +18,14 @@ export default function ShippingForm({ id, current }: { id: string; current: str
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1 text-sm">
-        Envio
-        <select className="select select-bordered bg-white" value={status} onChange={(event) => setStatus(event.target.value)}>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+      <label className="flex w-full flex-col gap-1 text-xs uppercase tracking-wider text-muted sm:w-auto">
+        Status do envio
+        <select
+          className="select select-bordered select-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text sm:w-auto"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
           {Object.entries(SHIPPING_LABEL).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
@@ -29,10 +33,14 @@ export default function ShippingForm({ id, current }: { id: string; current: str
           ))}
         </select>
       </label>
-      <button type="button" className="btn bg-olive-deep text-white" onClick={save}>
-        Salvar
+      <button
+        type="button"
+        className="btn btn-sm bg-olive-deep text-xs font-light uppercase tracking-widest text-white hover:bg-forest"
+        onClick={save}
+      >
+        Salvar envio
       </button>
-      {note && <p className="text-sm">{note}</p>}
+      {note && <p className="text-sm text-muted">{note}</p>}
     </div>
   );
 }

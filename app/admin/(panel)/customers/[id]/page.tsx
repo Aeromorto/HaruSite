@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findAdminCustomer, listOrdersByCustomer } from "@/app/_lib/store";
-import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../../_components/adminChrome";
+import {
+  PAYMENT_LABEL,
+  SHIPPING_LABEL,
+  brl,
+  paymentBadge,
+  shippingBadge,
+} from "../../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -23,21 +29,25 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <Link href="/customers" className="text-sm underline">
-        Voltar aos clientes
+      <Link href="/customers" className="btn btn-ghost btn-sm -ml-3 w-fit text-xs uppercase tracking-widest text-muted">
+        ← Voltar aos clientes
       </Link>
-      <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">{customer.name || customer.email}</h1>
-      <section className="admin-split text-sm">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg">Contato</h2>
+
+      <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-5xl">
+        {customer.name || customer.email}
+      </h1>
+
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-2 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">Contato</h2>
           <p>{customer.email}</p>
           <p>WhatsApp: {customer.whatsapp || "—"}</p>
-          <p>Cadastro: {new Date(customer.createdAt).toLocaleString("pt-BR")}</p>
-          <p>Atualizado: {new Date(customer.updatedAt).toLocaleString("pt-BR")}</p>
+          <p className="text-muted">Cadastro: {new Date(customer.createdAt).toLocaleString("pt-BR")}</p>
+          <p className="text-muted">Atualizado: {new Date(customer.updatedAt).toLocaleString("pt-BR")}</p>
         </div>
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg">Endereço</h2>
-          <p>{address.name || "—"}</p>
+        <div className="flex flex-col gap-2 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">Endereço</h2>
+          <p className="font-medium">{address.name || "—"}</p>
           <p>
             {address.street || ""} {address.number || ""}
             {address.complement ? `, ${address.complement}` : ""}
@@ -50,51 +60,69 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
         </div>
       </section>
 
-      <section className="admin-cards">
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Pedidos</p>
-          <p className="text-3xl">{customer.ordersCount}</p>
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Pedidos</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {customer.ordersCount}
+          </p>
         </article>
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Pagos</p>
-          <p className="text-3xl">{customer.paidOrders}</p>
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Pagos</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {customer.paidOrders}
+          </p>
         </article>
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Total gasto</p>
-          <p className="text-3xl">{brl(customer.totalSpentCents)}</p>
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Total gasto</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {brl(customer.totalSpentCents)}
+          </p>
         </article>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg">Pedidos do cliente</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+          Pedidos do cliente
+        </h2>
+        <div className="overflow-x-auto border border-black/10 bg-white/40">
+          <table className="table table-sm w-full min-w-[720px] text-left">
             <thead>
-              <tr className="border-b border-black/10">
-                <th className="py-2 pr-3">Quando</th>
-                <th className="py-2 pr-3">Referência</th>
-                <th className="py-2 pr-3">Pagamento</th>
-                <th className="py-2 pr-3">Envio</th>
-                <th className="py-2 pr-3">Total</th>
+              <tr className="text-xs uppercase tracking-wider text-muted">
+                <th className="py-3 pl-4">Quando</th>
+                <th>Referência</th>
+                <th>Pagamento</th>
+                <th>Envio</th>
+                <th className="pr-4 text-right">Total</th>
               </tr>
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.id} className="border-b border-black/10">
-                  <td className="py-2 pr-3">
-                    <Link href={`/orders/${order.id}`} className="underline">
+                <tr key={order.id} className="border-black/10 hover:bg-cream/40">
+                  <td className="whitespace-nowrap py-3 pl-4">
+                    <Link href={`/orders/${order.id}`} className="text-olive-deep underline underline-offset-4">
                       {new Date(order.createdAt).toLocaleString("pt-BR")}
                     </Link>
                   </td>
-                  <td className="py-2 pr-3">{order.reference}</td>
-                  <td className="py-2 pr-3">{PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}</td>
-                  <td className="py-2 pr-3">{SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}</td>
-                  <td className="py-2 pr-3">{brl(order.totalCents)}</td>
+                  <td className="whitespace-nowrap">{order.reference}</td>
+                  <td>
+                    <span className={paymentBadge(order.paymentStatus)}>
+                      {PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={shippingBadge(order.shippingStatus)}>
+                      {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap pr-4 text-right">{brl(order.totalCents)}</td>
                 </tr>
               ))}
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-3 text-sm">Nenhum pedido vinculado a este cliente.</td>
+                  <td colSpan={5} className="py-4 pl-4 text-sm text-muted">
+                    Nenhum pedido vinculado a este cliente.
+                  </td>
                 </tr>
               )}
             </tbody>

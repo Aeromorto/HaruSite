@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { listOrdersPage } from "@/app/_lib/store";
-import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../_components/adminChrome";
+import {
+  PAYMENT_LABEL,
+  SHIPPING_LABEL,
+  brl,
+  paymentBadge,
+  shippingBadge,
+} from "../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -51,27 +57,40 @@ export default async function OrdersPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Pedidos</h1>
-        <a href={exportHref} className="text-sm underline">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-5xl">
+          Pedidos
+        </h1>
+        <a
+          href={exportHref}
+          className="btn btn-outline btn-sm w-fit border-olive-deep text-xs uppercase tracking-widest text-olive-deep hover:bg-olive-deep hover:text-white"
+        >
           Exportar CSV
         </a>
       </div>
 
-      <form className="admin-filters flex flex-wrap items-end gap-3 text-sm" method="get" action="/orders">
-        <label className="flex flex-col gap-1">
+      <form
+        className="grid grid-cols-1 gap-3 border border-black/10 bg-white/40 p-4 text-sm sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 xl:items-end"
+        method="get"
+        action="/orders"
+      >
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted sm:col-span-2">
           Buscar
           <input
-            className="input input-bordered input-sm bg-white"
+            className="input input-bordered input-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
             type="search"
             name="q"
             defaultValue={q}
             placeholder="Nome, e-mail, WhatsApp, referência"
           />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted">
           Pagamento
-          <select className="select select-bordered select-sm bg-white" name="payment" defaultValue={payment}>
+          <select
+            className="select select-bordered select-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
+            name="payment"
+            defaultValue={payment}
+          >
             <option value="">Todos</option>
             {Object.entries(PAYMENT_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
@@ -80,9 +99,13 @@ export default async function OrdersPage({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted">
           Envio
-          <select className="select select-bordered select-sm bg-white" name="shipping" defaultValue={shipping}>
+          <select
+            className="select select-bordered select-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
+            name="shipping"
+            defaultValue={shipping}
+          >
             <option value="">Todos</option>
             {Object.entries(SHIPPING_LABEL).map(([value, label]) => (
               <option key={value} value={value}>
@@ -91,61 +114,83 @@ export default async function OrdersPage({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted">
           De
-          <input className="input input-bordered input-sm bg-white" type="date" name="from" defaultValue={from} />
+          <input
+            className="input input-bordered input-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
+            type="date"
+            name="from"
+            defaultValue={from}
+          />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 text-xs uppercase tracking-wider text-muted">
           Até
-          <input className="input input-bordered input-sm bg-white" type="date" name="to" defaultValue={to} />
+          <input
+            className="input input-bordered input-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
+            type="date"
+            name="to"
+            defaultValue={to}
+          />
         </label>
-        <button type="submit" className="btn btn-sm bg-olive-deep text-white">
-          Filtrar
-        </button>
-        <Link href="/orders" className="text-sm underline">
-          Limpar
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
+          <button
+            type="submit"
+            className="btn btn-sm flex-1 bg-olive-deep text-xs font-light uppercase tracking-widest text-white hover:bg-forest sm:flex-none"
+          >
+            Filtrar
+          </button>
+          <Link href="/orders" className="btn btn-ghost btn-sm text-xs uppercase tracking-widest text-muted">
+            Limpar
+          </Link>
+        </div>
       </form>
 
-      <p className="text-sm">
+      <p className="text-sm text-muted">
         {result.total} pedido(s) encontrado(s) · página {result.page} de {result.pages}
       </p>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+      <div className="overflow-x-auto border border-black/10 bg-white/40">
+        <table className="table table-sm w-full min-w-[820px] text-left">
           <thead>
-            <tr className="border-b border-black/10">
-              <th className="py-2 pr-3">Quando</th>
-              <th className="py-2 pr-3">Referência</th>
-              <th className="py-2 pr-3">Cliente</th>
-              <th className="py-2 pr-3">Total</th>
-              <th className="py-2 pr-3">Pagamento</th>
-              <th className="py-2 pr-3">Envio</th>
+            <tr className="text-xs uppercase tracking-wider text-muted">
+              <th className="py-3 pl-4">Quando</th>
+              <th>Referência</th>
+              <th>Cliente</th>
+              <th className="text-right">Total</th>
+              <th>Pagamento</th>
+              <th className="pr-4">Envio</th>
             </tr>
           </thead>
           <tbody>
             {result.orders.map((order) => (
-              <tr key={order.id} className="border-b border-black/10">
-                <td className="py-2 pr-3">
-                  <Link href={`/orders/${order.id}`} className="underline">
+              <tr key={order.id} className="border-black/10 hover:bg-cream/40">
+                <td className="whitespace-nowrap py-3 pl-4">
+                  <Link href={`/orders/${order.id}`} className="text-olive-deep underline underline-offset-4">
                     {new Date(order.createdAt).toLocaleString("pt-BR")}
                   </Link>
                 </td>
-                <td className="py-2 pr-3">{order.reference}</td>
-                <td className="py-2 pr-3">
+                <td className="whitespace-nowrap">{order.reference}</td>
+                <td>
                   {order.name || "—"}
-                  <br />
-                  {order.email}
-                  {order.whatsapp ? <><br />{order.whatsapp}</> : null}
+                  {order.email ? <span className="block text-xs text-muted">{order.email}</span> : null}
+                  {order.whatsapp ? <span className="block text-xs text-muted">{order.whatsapp}</span> : null}
                 </td>
-                <td className="py-2 pr-3">{brl(order.totalCents)}</td>
-                <td className="py-2 pr-3">{PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}</td>
-                <td className="py-2 pr-3">{SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}</td>
+                <td className="whitespace-nowrap text-right">{brl(order.totalCents)}</td>
+                <td>
+                  <span className={paymentBadge(order.paymentStatus)}>
+                    {PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}
+                  </span>
+                </td>
+                <td className="pr-4">
+                  <span className={shippingBadge(order.shippingStatus)}>
+                    {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
+                  </span>
+                </td>
               </tr>
             ))}
             {result.orders.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-3 text-sm">Nenhum pedido encontrado.</td>
+                <td colSpan={6} className="py-4 pl-4 text-sm text-muted">Nenhum pedido encontrado.</td>
               </tr>
             )}
           </tbody>
@@ -153,14 +198,18 @@ export default async function OrdersPage({
       </div>
 
       {result.pages > 1 && (
-        <nav className="flex items-center gap-4 text-sm">
+        <nav className="flex flex-wrap items-center justify-between gap-3 text-sm">
           {result.page > 1 ? (
-            <Link href={pageHref(result.page - 1)} className="underline">← Anterior</Link>
-          ) : null}
-          <span>Página {result.page} de {result.pages}</span>
+            <Link href={pageHref(result.page - 1)} className="btn btn-ghost btn-sm text-olive-deep">
+              ← Anterior
+            </Link>
+          ) : <span />}
+          <span className="text-muted">Página {result.page} de {result.pages}</span>
           {result.page < result.pages ? (
-            <Link href={pageHref(result.page + 1)} className="underline">Próxima →</Link>
-          ) : null}
+            <Link href={pageHref(result.page + 1)} className="btn btn-ghost btn-sm text-olive-deep">
+              Próxima →
+            </Link>
+          ) : <span />}
         </nav>
       )}
     </>

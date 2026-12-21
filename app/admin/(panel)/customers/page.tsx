@@ -27,71 +27,89 @@ export default async function CustomersPage({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Clientes</h1>
-        <a href={exportHref} className="text-sm underline">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-5xl">
+          Clientes
+        </h1>
+        <a
+          href={exportHref}
+          className="btn btn-outline btn-sm w-fit border-olive-deep text-xs uppercase tracking-widest text-olive-deep hover:bg-olive-deep hover:text-white"
+        >
           Exportar CSV
         </a>
       </div>
 
-      <form className="admin-filters flex flex-wrap items-end gap-3 text-sm" method="get" action="/customers">
-        <label className="flex flex-col gap-1">
+      <form
+        className="flex flex-col gap-3 border border-black/10 bg-white/40 p-4 text-sm sm:flex-row sm:flex-wrap sm:items-end"
+        method="get"
+        action="/customers"
+      >
+        <label className="flex w-full flex-col gap-1 text-xs uppercase tracking-wider text-muted sm:max-w-sm">
           Buscar
           <input
-            className="input input-bordered input-sm bg-white"
+            className="input input-bordered input-sm w-full bg-white/80 text-sm normal-case tracking-normal text-text"
             type="search"
             name="q"
             defaultValue={q}
             placeholder="Nome, e-mail ou WhatsApp"
           />
         </label>
-        <button type="submit" className="btn btn-sm bg-olive-deep text-white">
-          Filtrar
-        </button>
-        <Link href="/customers" className="text-sm underline">
-          Limpar
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            className="btn btn-sm bg-olive-deep text-xs font-light uppercase tracking-widest text-white hover:bg-forest"
+          >
+            Filtrar
+          </button>
+          <Link href="/customers" className="btn btn-ghost btn-sm text-xs uppercase tracking-widest text-muted">
+            Limpar
+          </Link>
+        </div>
       </form>
 
-      <p className="text-sm">
+      <p className="text-sm text-muted">
         {result.total} cliente(s) · página {result.page} de {result.pages}
       </p>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+      <div className="overflow-x-auto border border-black/10 bg-white/40">
+        <table className="table table-sm w-full min-w-[820px] text-left">
           <thead>
-            <tr className="border-b border-black/10">
-              <th className="py-2 pr-3">Cliente</th>
-              <th className="py-2 pr-3">Pedidos</th>
-              <th className="py-2 pr-3">Pagos</th>
-              <th className="py-2 pr-3">Total gasto</th>
-              <th className="py-2 pr-3">Último pedido</th>
-              <th className="py-2 pr-3">Cadastro</th>
+            <tr className="text-xs uppercase tracking-wider text-muted">
+              <th className="py-3 pl-4">Cliente</th>
+              <th className="text-right">Pedidos</th>
+              <th className="text-right">Pagos</th>
+              <th className="text-right">Total gasto</th>
+              <th className="hidden md:table-cell">Último pedido</th>
+              <th className="hidden pr-4 lg:table-cell">Cadastro</th>
             </tr>
           </thead>
           <tbody>
             {result.customers.map((customer) => (
-              <tr key={customer.id} className="border-b border-black/10">
-                <td className="py-2 pr-3">
-                  <Link href={`/customers/${customer.id}`} className="underline">
+              <tr key={customer.id} className="border-black/10 hover:bg-cream/40">
+                <td className="py-3 pl-4">
+                  <Link
+                    href={`/customers/${customer.id}`}
+                    className="text-olive-deep underline underline-offset-4"
+                  >
                     {customer.name || customer.email}
                   </Link>
-                  <br />
-                  {customer.email}
-                  {customer.whatsapp ? <><br />{customer.whatsapp}</> : null}
+                  <span className="block text-xs text-muted">{customer.email}</span>
+                  {customer.whatsapp ? <span className="block text-xs text-muted">{customer.whatsapp}</span> : null}
                 </td>
-                <td className="py-2 pr-3">{customer.ordersCount}</td>
-                <td className="py-2 pr-3">{customer.paidOrders}</td>
-                <td className="py-2 pr-3">{brl(customer.totalSpentCents)}</td>
-                <td className="py-2 pr-3">
+                <td className="whitespace-nowrap text-right">{customer.ordersCount}</td>
+                <td className="whitespace-nowrap text-right">{customer.paidOrders}</td>
+                <td className="whitespace-nowrap text-right">{brl(customer.totalSpentCents)}</td>
+                <td className="hidden whitespace-nowrap text-muted md:table-cell">
                   {customer.lastOrderAt ? new Date(customer.lastOrderAt).toLocaleString("pt-BR") : "—"}
                 </td>
-                <td className="py-2 pr-3">{new Date(customer.createdAt).toLocaleDateString("pt-BR")}</td>
+                <td className="hidden whitespace-nowrap pr-4 text-muted lg:table-cell">
+                  {new Date(customer.createdAt).toLocaleDateString("pt-BR")}
+                </td>
               </tr>
             ))}
             {result.customers.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-3 text-sm">Nenhum cliente encontrado.</td>
+                <td colSpan={6} className="py-4 pl-4 text-sm text-muted">Nenhum cliente encontrado.</td>
               </tr>
             )}
           </tbody>
@@ -99,10 +117,18 @@ export default async function CustomersPage({
       </div>
 
       {result.pages > 1 && (
-        <nav className="flex items-center gap-4 text-sm">
-          {result.page > 1 ? <Link href={pageHref(result.page - 1)} className="underline">← Anterior</Link> : null}
-          <span>Página {result.page} de {result.pages}</span>
-          {result.page < result.pages ? <Link href={pageHref(result.page + 1)} className="underline">Próxima →</Link> : null}
+        <nav className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          {result.page > 1 ? (
+            <Link href={pageHref(result.page - 1)} className="btn btn-ghost btn-sm text-olive-deep">
+              ← Anterior
+            </Link>
+          ) : <span />}
+          <span className="text-muted">Página {result.page} de {result.pages}</span>
+          {result.page < result.pages ? (
+            <Link href={pageHref(result.page + 1)} className="btn btn-ghost btn-sm text-olive-deep">
+              Próxima →
+            </Link>
+          ) : <span />}
         </nav>
       )}
     </>
