@@ -13,10 +13,11 @@ export const metadata: Metadata = {
   description:
     "HARU. Higiene feita de matéria, não de plástico — bambu e crina de cavalo.",
   icons: [
-    { rel: "icon", url: asset("/logos/favicon-32.png"), sizes: "32x32", type: "image/png" },
-    { rel: "icon", url: asset("/logos/favicon-48.png"), sizes: "48x48", type: "image/png" },
-    { rel: "icon", url: asset("/logos/favicon.png"), sizes: "512x512", type: "image/png" },
-    { rel: "apple-touch-icon", url: asset("/logos/apple-touch.png") },
+    { rel: "icon", url: asset("/logos/favicon-16.png?v=2"), sizes: "16x16", type: "image/png" },
+    { rel: "icon", url: asset("/logos/favicon-32.png?v=2"), sizes: "32x32", type: "image/png" },
+    { rel: "icon", url: asset("/logos/favicon-48.png?v=2"), sizes: "48x48", type: "image/png" },
+    { rel: "icon", url: asset("/logos/favicon.png?v=2"), sizes: "512x512", type: "image/png" },
+    { rel: "apple-touch-icon", url: asset("/logos/apple-touch.png?v=2"), sizes: "180x180" },
   ],
 };
 
