@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useLayoutEffect } from "react";
 
 /**
- * Na home o menu fica visível parado no topo. Some ao começar o scroll
- * pela floresta e volta, fixo, quando a foto sai da tela.
- * Nas outras páginas não existe `.hero-track`, então o menu não se esconde.
+ * Na home a floresta abre sem menu. Enquanto qualquer pedaço da foto
+ * estiver na tela, o cabeçalho fica fora. Nas outras páginas não existe
+ * `.hero-track`.
  */
 export default function NavReveal() {
   const pathname = usePathname();
@@ -14,16 +14,12 @@ export default function NavReveal() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const track = document.querySelector(".hero-track");
-    root.classList.remove("nav-hero-hide");
+    root.classList.remove("nav-after-forest");
     if (!track) return;
 
-    let forestOnScreen = true;
-    const scrolled = () => {
-      const lenis = (window as unknown as { haruLenis?: { scroll?: number } }).haruLenis;
-      return Math.max(window.scrollY, lenis?.scroll ?? 0);
-    };
+    const photo = track.querySelector(".hero") ?? track;
     const sync = () => {
-      root.classList.toggle("nav-hero-hide", forestOnScreen && scrolled() > 8);
+      root.classList.toggle("nav-after-forest", photo.getBoundingClientRect().bottom <= 0);
     };
 
     type LenisLike = {
@@ -34,15 +30,8 @@ export default function NavReveal() {
     const existing = (window as unknown as { haruLenis?: LenisLike }).haruLenis;
     existing?.on?.("scroll", sync);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        // A borda da floresta encostada no topo ainda conta como visível.
-        forestOnScreen = entry.isIntersecting && entry.boundingClientRect.bottom > 1;
-        sync();
-      },
-      { threshold: 0 },
-    );
-    observer.observe(track);
+    const observer = new IntersectionObserver(() => sync(), { threshold: 0 });
+    observer.observe(photo);
     window.addEventListener("scroll", sync, { passive: true });
     const onLenis = (event: Event) => {
       (event as CustomEvent<LenisLike>).detail?.on?.("scroll", sync);
@@ -57,7 +46,7 @@ export default function NavReveal() {
       window.removeEventListener("haru:lenis-ready", onLenis);
       existing?.off?.("scroll", sync);
       (window as unknown as { haruLenis?: LenisLike }).haruLenis?.off?.("scroll", sync);
-      root.classList.remove("nav-hero-hide");
+      root.classList.remove("nav-after-forest");
     };
   }, [pathname]);
 

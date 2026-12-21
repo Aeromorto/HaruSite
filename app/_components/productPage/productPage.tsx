@@ -163,6 +163,13 @@ export default function ProductPage({
               {t("product.order")}
             </button>
           </div>
+          <p className="product__trust">
+            <svg className="product__trust-mark" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3.1 5.2 6v5.3c0 4.1 2.8 7 6.8 8.4 4-1.4 6.8-4.3 6.8-8.4V6L12 3.1Z" />
+              <path d="M8.9 12.1 11 14.2 15.3 9.6" />
+            </svg>
+            <span>{t("trust.line")}</span>
+          </p>
           <dl className="product__specs">
             {specs.map((spec) => (
               <div className="product__spec" key={spec.label}>
@@ -176,6 +183,7 @@ export default function ProductPage({
             <h2 className="product__block-title" id="payTitle">
               {t("product.pay")}
             </h2>
+            <p className="product__block-lead">{t("product.payLead")}</p>
             <ul className="pays" aria-label={t("product.pay")}>
               <li>
                 <svg className="pays__qr" viewBox="0 0 24 24" aria-hidden="true">

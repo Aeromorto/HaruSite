@@ -30,13 +30,17 @@ function anchorScroll(target: HTMLElement) {
   return Math.max(0, y);
 }
 
-function scrollToHash(lenis: Lenis | null, hash: string, immediate = false) {
+function scrollToHash(lenis: Lenis | null, hash: string, immediate = false, duration?: number) {
   const target = resolveAnchor(hash);
   if (!target) return;
   if (lenis) {
     // A altura antiga (a página de onde se saiu) cortava o destino no limite.
     lenis.resize();
-    lenis.scrollTo(anchorScroll(target), { immediate });
+    lenis.scrollTo(anchorScroll(target), {
+      immediate,
+      force: true,
+      ...(duration != null ? { duration } : {}),
+    });
   } else {
     const top = anchorScroll(target);
     if (immediate) window.scrollTo(0, top);
@@ -45,9 +49,9 @@ function scrollToHash(lenis: Lenis | null, hash: string, immediate = false) {
 }
 
 /** Usado pelo herói (Desça) para cair na coleção no mesmo ponto do menu. */
-export function scrollPageTo(hash: string, immediate = false) {
+export function scrollPageTo(hash: string, immediate = false, duration?: number) {
   const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis ?? null;
-  scrollToHash(lenis, hash, immediate);
+  scrollToHash(lenis, hash, immediate, duration);
 }
 
 /** Rola com suavidade via Lenis e cuida das âncoras (#loja, #marca, …). */

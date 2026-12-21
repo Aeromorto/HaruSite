@@ -53,6 +53,15 @@ export default function Header() {
         HARU
       </Link>
       <div className="nav__right">
+        <ul className="nav__links" id="navLinks">
+          {LINKS.map(([href, key]) => (
+            <li key={key}>
+              <Link href={href} onClick={() => setMenu(false)}>
+                {t(key)}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <div className="nav__tools">
           <button
             className="theme-toggle"
@@ -111,15 +120,6 @@ export default function Header() {
           <span className="nav__menu-bar" aria-hidden="true" />
           <span className="nav__menu-bar" aria-hidden="true" />
         </button>
-        <ul className="nav__links" id="navLinks">
-          {LINKS.map(([href, key]) => (
-            <li key={key}>
-              <Link href={href} onClick={() => setMenu(false)}>
-                {t(key)}
-              </Link>
-            </li>
-          ))}
-        </ul>
       </div>
     </header>
   );

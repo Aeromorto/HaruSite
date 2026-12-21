@@ -90,6 +90,24 @@ function Hero() {
     scrollPageTo("#loja");
   }
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key !== "Enter" && event.key !== "ArrowDown") return;
+      const root = document.documentElement;
+      if (root.classList.contains("cart-open") || root.classList.contains("nav-open")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === "Enter" && target?.closest("button, a, summary")) return;
+      const track = trackRef.current;
+      if (!track || track.getBoundingClientRect().bottom <= 8) return;
+      event.preventDefault();
+      scrollPageTo("#loja", false, 0.55);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <div className="hero-track" ref={trackRef}>
       <section className="hero" aria-label={t("hero.aria")} onClick={descend}>

@@ -8,7 +8,7 @@ export default function UseNotesContent() {
   const { t } = useI18n();
 
   return (
-    <main id="conteudo" tabIndex={-1}>
+    <main id="conteudo" className="use-notes" tabIndex={-1}>
       <header className="page-head">
         <p className="kicker reveal">{t("use.kicker")}</p>
         <h1 className="page-head__title reveal">{t("use.h1")}</h1>

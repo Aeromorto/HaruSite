@@ -31,25 +31,16 @@
   }
 }
 
-/* No topo, antes de rolar, o menu fica parado sobre a floresta.
-   Assim que o scroll começa, ele sai. Volta fixo quando a foto acaba.
-   Sem :has(): o compilador de CSS remove essa pseudoclasse do arquivo servido. */
+/* Na home o menu vem depois da floresta, no fluxo da página.
+   Ele só gruda no topo quando a foto já saiu. Se a rolagem volta
+   para o bambu, o menu desce junto e não cobre a foto. */
 .hero-track ~ .nav {
-  transition:
-    transform 0.45s var(--ease),
-    opacity 0.4s var(--ease),
-    visibility 0s;
-}
-
-html.nav-hero-hide .hero-track ~ .nav {
-  transform: translateY(-100%);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition:
-    transform 0.45s var(--ease),
-    opacity 0.4s var(--ease),
-    visibility 0s linear 0.45s;
+  position: sticky;
+  top: 0;
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* Slogan da floresta, 12% maior que o clamp(0.68rem, 1.45vw, 0.8rem). */
