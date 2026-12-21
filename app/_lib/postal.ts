@@ -16,6 +16,7 @@ const store = globalThis as typeof globalThis & {
   __haruPostal?: Map<string, { until: number; value: PostalAddress | { missing: true } }>;
 };
 const cache = (store.__haruPostal ??= new Map());
+const pending = new Map<string, Promise<PostalAddress>>();
 
 function read<T>(key: string): T | undefined {
   const hit = cache.get(key);
@@ -43,6 +44,14 @@ export async function lookupCep(cep: string): Promise<PostalAddress> {
   const hit = read<PostalAddress | { missing: true }>(key);
   if (hit && "missing" in hit) throw new HttpError(404, "not_found", "CEP não encontrado");
   if (hit) return hit;
+  const current = pending.get(key);
+  if (current) return current;
+  const request = fetchCep(cep, key).finally(() => pending.delete(key));
+  pending.set(key, request);
+  return request;
+}
+
+async function fetchCep(cep: string, key: string): Promise<PostalAddress> {
   try {
     const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`, {
       signal: AbortSignal.timeout(5000),

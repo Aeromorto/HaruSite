@@ -37,7 +37,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "1. Quem somos e como falar conosco",
           paragraphs: [
             "A HARU é uma marca de higiene feita de matéria natural — bambu e crina de cavalo. Para os fins desta política e da Lei nº 13.709/2018 (LGPD), a HARU é a controladora dos dados pessoais tratados neste site.",
-            "Canal oficial de privacidade e atendimento: contato@harunaturais.com.br. Use-o para dúvidas, solicitações de acesso, correção, exclusão ou qualquer outro pedido relacionado aos seus dados. Se a HARU indicar formalmente um encarregado de proteção de dados, o contato será informado nesta página.",
+            "Canal oficial de privacidade e atendimento: suporte@harunaturais.com.br. Use-o para dúvidas, solicitações de acesso, correção, exclusão ou qualquer outro pedido relacionado aos seus dados. Se a HARU indicar formalmente um encarregado de proteção de dados, o contato será informado nesta página.",
             "A compra é feita sem senha. O acesso à conta é confirmado por um link de uso único enviado ao seu e-mail; com a conta, guardamos seu nome, WhatsApp, endereço e carrinho para agilizar as próximas compras. Coletamos os dados necessários para identificar o pedido, processar o pagamento, entregar os produtos e prestar atendimento.",
           ],
         },
@@ -140,7 +140,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
         {
           title: "10. Como exercer seus direitos e pedir a exclusão",
           paragraphs: [
-            "Para exercer qualquer direito, escreva para contato@harunaturais.com.br. Podemos pedir uma confirmação de identidade ou informações do pedido para evitar que terceiros acessem ou apaguem seus dados. Responderemos nos prazos da LGPD; pedidos de confirmação ou acesso serão respondidos em até 15 dias, salvo prazo legal diverso.",
+            "Para exercer qualquer direito, escreva para suporte@harunaturais.com.br. Podemos pedir uma confirmação de identidade ou informações do pedido para evitar que terceiros acessem ou apaguem seus dados. Responderemos nos prazos da LGPD; pedidos de confirmação ou acesso serão respondidos em até 15 dias, salvo prazo legal diverso.",
             "Você pode pedir a exclusão dos dados que a HARU mantém sob seu controle, como nome, e-mail, WhatsApp, endereço, itens do pedido e registros de navegação associados a você. Envie o pedido de preferência com o e-mail usado na compra e a referência do pedido.",
             "A HARU elimina ou anonimiza o que está sob seu controle, mas pode manter dados necessários para cumprir obrigações legais ou fiscais, prevenir fraudes, exercer direitos em processo ou atender o Código de Defesa do Consumidor. Nesses casos, informaremos o motivo e o prazo aplicável.",
             "A HARU não controla os bancos de dados de terceiros e, por isso, não consegue apagar diretamente dados que já tenham sido enviados ao Mercado Pago, ao Melhor Envio, às transportadoras ou à Meta. A Cloudflare hospeda o banco D1 da HARU: os dados de pedidos e navegação são eliminados pela HARU no D1, mas registros técnicos e cópias de segurança mantidos pela Cloudflare seguem os prazos do provedor. Quando possível, encaminharemos o pedido ou indicaremos o canal de privacidade de cada fornecedor para que você exerça o direito diretamente.",
@@ -158,7 +158,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "12. Alterações e contato",
           paragraphs: [
             "Podemos atualizar esta política para refletir mudanças na loja, nos serviços ou na lei. A versão vigente ficará nesta página, com a data de atualização. Mudanças relevantes serão comunicadas no site ou pelos canais de contato quando aplicável.",
-            "Canal de privacidade: contato@harunaturais.com.br. Se você não ficar satisfeito com a resposta, pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), pelo site gov.br/anpd.",
+            "Canal de privacidade: suporte@harunaturais.com.br. Se você não ficar satisfeito com a resposta, pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), pelo site gov.br/anpd.",
           ],
         },
       ],
@@ -174,7 +174,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "1. Who we are and how to contact us",
           paragraphs: [
             "HARU is a hygiene brand made from natural matter — bamboo and horsehair. For the purposes of this policy and Law No. 13,709/2018 (LGPD), HARU is the controller of the personal data processed on this website.",
-            "Official privacy and customer service channel: contato@harunaturais.com.br. Use it for questions, access, correction, deletion, or any other request regarding your data. If HARU formally appoints a data protection officer, the contact will be provided on this page.",
+            "Official privacy and customer service channel: suporte@harunaturais.com.br. Use it for questions, access, correction, deletion, or any other request regarding your data. If HARU formally appoints a data protection officer, the contact will be provided on this page.",
             "Purchases are made without a password. Access to your account is confirmed by a single-use link sent to your email; with the account, we keep your name, WhatsApp, address, and basket to speed up future purchases. We collect the data needed to identify the order, process payment, deliver the products, and provide support.",
           ],
         },
@@ -271,7 +271,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
         {
           title: "10. How to exercise your rights and request deletion",
           paragraphs: [
-            "To exercise any right, write to contato@harunaturais.com.br. We may ask for identity confirmation or order information to prevent third parties from accessing or deleting your data. We will respond within the periods set by the LGPD; requests for confirmation or access will be answered within 15 days, unless another legal period applies.",
+            "To exercise any right, write to suporte@harunaturais.com.br. We may ask for identity confirmation or order information to prevent third parties from accessing or deleting your data. We will respond within the periods set by the LGPD; requests for confirmation or access will be answered within 15 days, unless another legal period applies.",
             "You may request deletion of the data HARU keeps under its control, such as name, email, WhatsApp, address, order items, and browsing records associated with you. Please send the request with the email used for the purchase and the order reference when possible.",
             "HARU deletes or anonymizes what is under its control, but may retain data needed to comply with legal or tax obligations, prevent fraud, exercise rights in proceedings, or comply with the Consumer Defense Code. In those cases, we will explain the reason and the applicable period.",
             "HARU does not control third-party databases and therefore cannot directly delete data already sent to Mercado Pago, Melhor Envio, carriers, or Meta. Cloudflare hosts HARU’s D1 database: order and browsing data are deleted by HARU in D1, but technical records and backups kept by Cloudflare follow the provider’s retention periods. When possible, we will forward the request or provide each provider’s privacy channel so you can exercise the right directly.",
@@ -289,7 +289,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "12. Changes and contact",
           paragraphs: [
             "We may update this policy to reflect changes in the store, the services, or the law. The current version will remain on this page with its update date. Material changes will be communicated on the site or through the contact channels when applicable.",
-            "Privacy channel: contato@harunaturais.com.br. If you are not satisfied with the response, you may complain to the Brazilian Data Protection Authority (ANPD) at gov.br/anpd.",
+            "Privacy channel: suporte@harunaturais.com.br. If you are not satisfied with the response, you may complain to the Brazilian Data Protection Authority (ANPD) at gov.br/anpd.",
           ],
         },
       ],
@@ -307,7 +307,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "1. Identificação e contato",
           paragraphs: [
             "A HARU é uma marca de higiene feita de matéria natural, que vende escovas de bambu com cerdas de crina de cavalo e os produtos da coleção exibida no site.",
-            "Canal oficial: contato@harunaturais.com.br. Instagram: @harunaturais. A HARU também pode contatar você pelo WhatsApp informado no pedido.",
+            "Canal oficial: suporte@harunaturais.com.br. Instagram: @harunaturais. A HARU também pode contatar você pelo WhatsApp informado no pedido.",
             "Estes termos são regidos pela legislação brasileira, em especial pelo Código de Defesa do Consumidor (Lei nº 8.078/1990), pelo Código Civil e pelo Marco Civil da Internet (Lei nº 12.965/2014).",
           ],
         },
@@ -333,7 +333,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "A compra é feita com acesso por link de uso único enviado ao seu e-mail, sem senha. Para concluir, você confirma o e-mail, informa WhatsApp, nome e endereço completo. O pedido só é considerado recebido após a confirmação do pagamento e a conferência de estoque.",
             "Você é responsável pela exatidão dos dados. Endereço incompleto, e-mail ou telefone incorretos podem impedir a entrega e o contato.",
             "A HARU pode recusar ou cancelar pedidos em caso de erro evidente de preço, indisponibilidade, suspeita de fraude, falha de pagamento ou impossibilidade de entrega. Se o pagamento já tiver sido feito, o valor será devolvido pelo mesmo meio, conforme o caso.",
-            "Se você identificar erro no pedido, escreva para contato@harunaturais.com.br o quanto antes.",
+            "Se você identificar erro no pedido, escreva para suporte@harunaturais.com.br o quanto antes.",
           ],
         },
         {
@@ -352,7 +352,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "O frete é cotado pelo Melhor Envio e pelas transportadoras disponíveis. Quando a integração não está configurada, o site mostra uma estimativa por região; nesse caso, o valor e o prazo são aproximados e identificados como estimativa no checkout.",
             "O prazo começa a contar após a confirmação do pagamento e a emissão da etiqueta. Ele pode variar por região, feriados, greves, condições climáticas ou indisponibilidade da transportadora.",
             "A entrega é feita no endereço informado. Certifique-se de que há alguém para receber. Se a transportadora não conseguir entregar por dados incorretos ou ausência, o pedido pode retornar e um novo frete pode ser cobrado.",
-            "Confira o produto no recebimento. Danos aparentes devem ser informados imediatamente, com foto, para contato@harunaturais.com.br.",
+            "Confira o produto no recebimento. Danos aparentes devem ser informados imediatamente, com foto, para suporte@harunaturais.com.br.",
           ],
         },
         {
@@ -404,7 +404,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "13. Privacidade",
           paragraphs: [
             "O tratamento de dados pessoais é explicado na Política de Privacidade, parte integrante destes termos. Ela descreve os dados coletados, as finalidades, o compartilhamento com Mercado Pago, Melhor Envio, transportadoras, ViaCEP, Cloudflare e Meta, os prazos de retenção e como pedir acesso, correção ou exclusão.",
-            "Para pedidos de privacidade e exclusão: contato@harunaturais.com.br.",
+            "Para pedidos de privacidade e exclusão: suporte@harunaturais.com.br.",
           ],
         },
         {
@@ -412,7 +412,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           paragraphs: [
             "A HARU pode atualizar estes termos para refletir mudanças no site, nos produtos ou na lei. A versão vigente fica nesta página, com a data de atualização. Mudanças relevantes serão comunicadas no site.",
             "Aplica-se a lei brasileira. Fica eleito o foro do domicílio do consumidor para dirimir controvérsias, quando aplicável a legislação consumerista.",
-            "Dúvidas: contato@harunaturais.com.br.",
+            "Dúvidas: suporte@harunaturais.com.br.",
           ],
         },
       ],
@@ -428,7 +428,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "1. Identification and contact",
           paragraphs: [
             "HARU is a hygiene brand made from natural matter, selling bamboo brushes with horsehair bristles and the products in the collection shown on the website.",
-            "Official channel: contato@harunaturais.com.br. Instagram: @harunaturais. HARU may also contact you through the WhatsApp number provided in the order.",
+            "Official channel: suporte@harunaturais.com.br. Instagram: @harunaturais. HARU may also contact you through the WhatsApp number provided in the order.",
             "These terms are governed by Brazilian law, especially the Consumer Defense Code (Law No. 8,078/1990), the Civil Code, and the Internet Civil Framework (Law No. 12,965/2014).",
           ],
         },
@@ -454,7 +454,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Purchases use access via a single-use link sent to your email, with no password. To complete an order, you confirm your email and provide WhatsApp, name, and full address. The order is considered received only after payment confirmation and stock verification.",
             "You are responsible for the accuracy of the data. An incomplete address or incorrect email or phone number may prevent delivery and contact.",
             "HARU may refuse or cancel orders in case of an obvious pricing error, unavailability, suspected fraud, payment failure, or impossibility of delivery. If payment has already been made, the amount will be refunded through the same method, as applicable.",
-            "If you identify an error in the order, write to contato@harunaturais.com.br as soon as possible.",
+            "If you identify an error in the order, write to suporte@harunaturais.com.br as soon as possible.",
           ],
         },
         {
@@ -473,7 +473,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
             "Shipping is quoted through Melhor Envio and the available carriers. When the integration is not configured, the site shows an estimate by region; in that case, the amount and timeframe are approximate and identified as an estimate at checkout.",
             "The delivery period starts after payment confirmation and label issuance. It may vary by region, holidays, strikes, weather conditions, or carrier unavailability.",
             "Delivery is made to the address provided. Make sure someone is available to receive it. If the carrier cannot deliver due to incorrect data or absence, the order may be returned and new shipping may be charged.",
-            "Inspect the product upon receipt. Apparent damage must be reported immediately, with a photo, to contato@harunaturais.com.br.",
+            "Inspect the product upon receipt. Apparent damage must be reported immediately, with a photo, to suporte@harunaturais.com.br.",
           ],
         },
         {
@@ -525,7 +525,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           title: "13. Privacy",
           paragraphs: [
             "The processing of personal data is explained in the Privacy Policy, which is part of these terms. It describes the data collected, the purposes, sharing with Mercado Pago, Melhor Envio, carriers, ViaCEP, Cloudflare, and Meta, retention periods, and how to request access, correction, or deletion.",
-            "For privacy and deletion requests: contato@harunaturais.com.br.",
+            "For privacy and deletion requests: suporte@harunaturais.com.br.",
           ],
         },
         {
@@ -533,7 +533,7 @@ export const LEGAL_DOCS: Record<LegalKind, Record<LegalLang, LegalDoc>> = {
           paragraphs: [
             "HARU may update these terms to reflect changes in the website, products, or law. The current version remains on this page with its update date. Material changes will be communicated on the site.",
             "Brazilian law applies. The consumer’s domicile venue is elected to resolve disputes, where consumer legislation applies.",
-            "Questions: contato@harunaturais.com.br.",
+            "Questions: suporte@harunaturais.com.br.",
           ],
         },
       ],

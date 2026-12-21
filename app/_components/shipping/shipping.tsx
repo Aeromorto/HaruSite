@@ -69,7 +69,7 @@ export default function Shipping({ slug }: { slug: string }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 border-t pt-4">
+    <section className="flex flex-col gap-2 border-t border-olive-deep/[0.14] pt-[0.65rem]">
       <h2 className="text-sm font-light uppercase">{t("product.ship")}</h2>
       <form className="flex flex-col gap-2" onSubmit={submit} noValidate>
         <label htmlFor="cepInput" className="sr-only">
@@ -86,12 +86,12 @@ export default function Shipping({ slug }: { slug: string }) {
             value={cep}
             onChange={(event) => setCep(maskCep(event.target.value))}
             placeholder={t("product.cepPh")}
-            className="input focus:outline-0"
+            className="input h-[2.55rem] min-h-[2.55rem] px-[0.85rem] rounded-none border-olive-deep focus:outline-0"
           />
           <button
             type="submit"
             disabled={loading}
-            className="btn bg-olive-deep font-light text-sm uppercase tracking-widest text-white"
+            className="btn bg-olive-deep hover:bg-forest border-olive-deep font-light text-[0.72rem] uppercase tracking-[0.18em] text-white h-[2.55rem] min-h-[2.55rem] px-[1.05rem]"
           >
             {t("product.cepGo")}
           </button>

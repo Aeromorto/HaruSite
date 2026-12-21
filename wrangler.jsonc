@@ -18,7 +18,8 @@
     "RESEND_TEMPLATE_PAGAMENTO_APROVADO": "39b19b04-2741-4212-897e-4fa7dfcf32b0",
     "RESEND_TEMPLATE_PEDIDO_ENVIADO": "a1fac3d1-98c1-4e2e-805f-db99acf08a43",
     "RESEND_TEMPLATE_PEDIDO_RECEBIDO": "b925c3b6-70fc-423b-ba1b-252ca43d9e57",
-    "SITE_URL": "https://harunaturais.com.br"
+    "SITE_URL": "https://harunaturais.com.br",
+    "ADMIN_URL": "https://admin.harunaturais.com.br"
   },
 	"assets": {
 		"directory": ".open-next/assets",

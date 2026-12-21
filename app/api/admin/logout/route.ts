@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ADMIN_COOKIE, revokeAdminSession } from "@/app/_lib/adminAuth";
 import { originOk } from "@/app/_lib/pay";
+import { isAdminHost } from "@/app/_lib/hosts";
 
 export async function POST(request: Request) {
   if (!originOk(request)) {
@@ -17,7 +18,10 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Falha ao revogar sessão admin:", error instanceof Error ? error.message : "erro");
   }
-  const response = NextResponse.redirect(new URL("/admin/login", request.url), 303);
+  const response = NextResponse.redirect(
+    new URL(isAdminHost(request.headers.get("host")) ? "/login" : "/admin/login", request.url),
+    303,
+  );
   response.cookies.set(ADMIN_COOKIE, "", {
     httpOnly: true,
     sameSite: "lax",

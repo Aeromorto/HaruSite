@@ -10,6 +10,8 @@ export interface ProductShape {
   slug: string;
   id: "p1" | "p2" | "p3" | "p4";
   prefix: "p1" | "p2" | "p3" | "p4";
+  /** Nome comercial curto usado em etiqueta, pagamento e e-mail. */
+  title: string;
   price: number;
   /** `false` mantém o produto na vitrine, sem compra nem frete. Para vender, troque para `true`. */
   available: boolean;
@@ -31,6 +33,7 @@ export const PRODUCTS: ProductShape[] = [
     slug: "escova",
     id: "p1",
     prefix: "p1",
+    title: "Escova de bambu",
     price: 48,
     available: true,
     weight: 1,
@@ -45,8 +48,9 @@ export const PRODUCTS: ProductShape[] = [
     slug: "kit",
     id: "p2",
     prefix: "p2",
+    title: "Par",
     price: 86,
-    available: false,
+    available: true,
     weight: 2,
     gallery: [asset("/background/product-kit.jpg")],
   },
@@ -54,8 +58,9 @@ export const PRODUCTS: ProductShape[] = [
     slug: "kit-quatro",
     id: "p4",
     prefix: "p4",
+    title: "Casa",
     price: 168,
-    available: false,
+    available: true,
     weight: 4,
     gallery: [
       asset("/background/product-casa-1.jpg"),
@@ -73,6 +78,7 @@ export const ALL_PRODUCTS: ProductShape[] = [
     slug: "suporte",
     id: "p3",
     prefix: "p3",
+    title: "Suporte de pedra",
     price: 62,
     available: false,
     weight: 3,

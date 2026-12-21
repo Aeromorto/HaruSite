@@ -32,7 +32,16 @@ Abra `http://localhost:3000`. Sem as variáveis `CLOUDFLARE_*`, o app usa
 
 As migrações ficam em `db/migrations/` e são o schema oficial. O `wrangler.jsonc`
 da raiz só serve para aplicar migrações e ajustar medidas; ele não publica um
-Worker.
+Worker. O runner local controla o histórico em `schema_migrations`; o D1 remoto
+usa a tabela própria do Wrangler (`d1_migrations`), então cada ambiente aplica
+as mesmas migrações uma única vez.
+
+O catálogo (nome, preço e disponibilidade) vive em `app/_data/products.ts`; o
+banco guarda apenas as medidas de embalagem por slug em `product_packages`.
+Datas de negócio usam texto ISO-8601 UTC de largura fixa; OAuth e limitadores
+de taxa usam epoch em milissegundos. Informe as medidas de cada produto antes
+de cotar frete real (o painel do Melhor Envio exige embalagem verificada em
+produção).
 
 ```bash
 # SQLite local (.data/haru.db)
@@ -56,16 +65,24 @@ Variáveis do D1:
 
 ## Admin
 
-`http://localhost:3000/admin`
+Produção: `https://admin.harunaturais.com.br`  
+Local: `http://admin.localhost:3000` (acessar `localhost:3000/admin` redireciona para lá).
+
+O domínio público redireciona `/admin` e `/admin/*` para o subdomínio
+administrativo; no subdomínio, as URLs ficam sem o prefixo (`/`, `/orders`,
+`/login`). O `proxy.ts` reescreve essas rotas para `app/admin/` internamente.
 
 A senha é `ADMIN_PASSWORD` no `.env`. Sem `ADMIN_PASSWORD` e
 `ADMIN_SESSION_SECRET`, o login responde 503.
 
 O painel mostra:
 
-- pedidos, com e-mail, WhatsApp, endereço, itens, frete, status de pagamento e
-  de envio
-- totais por status, com filtro
+- resumo com pedidos aprovados no mês, aguardando pagamento, pagos para
+  enviar, ticket médio e últimos pedidos
+- pedidos com busca, filtros por pagamento/envio/período, paginação, exportação
+  CSV e detalhe com dados do cliente, itens, etiqueta/rastreio e status de envio
+- clientes com total de pedidos, total gasto, busca, exportação CSV e histórico
+- newsletter com confirmados/pendentes/descadastrados, busca e exportação CSV
 - sessões que abriram o site, cestas com produto e sem compra, e quem viu
   produto sem comprar
 
@@ -113,8 +130,10 @@ best-effort: falha de e-mail não derruba checkout, webhook nem painel, e fica
 no log do servidor com o ID do Resend.
 
 As Cartas usam dupla confirmação: o formulário grava em `newsletter_signups`
-(migração `006_newsletter.sql`), envia `cartas-confirmacao` e só confirma no
-clique do link.
+(migrações `006_newsletter.sql` a `012_model_cleanup.sql`), envia
+`cartas-confirmacao` e só confirma no clique do link. O descadastro usa o mesmo
+token em `/api/newsletter/unsubscribe` (GET só mostra a confirmação; o POST
+altera o status).
 
 ## Conta sem senha
 

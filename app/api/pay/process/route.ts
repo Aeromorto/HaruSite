@@ -16,7 +16,11 @@ import { errorBody, HttpError } from "@/app/_lib/http";
 import { currentCustomerSession } from "@/app/_lib/customerSession";
 import { createOrder, findOrderByReference } from "@/app/_lib/store";
 import { sendOrderEmail } from "@/app/_lib/email";
-import { catalogQuoteItems, selectedShipping } from "@/app/_lib/shipping";
+import {
+  catalogQuoteItems,
+  quoteSnapshot,
+  selectedShipping,
+} from "@/app/_lib/shipping";
 import { clientIp, rateLimit, tooManyRequests } from "@/app/_lib/rateLimit";
 
 export async function POST(request: Request) {
@@ -62,7 +66,9 @@ export async function POST(request: Request) {
       address.uf,
       catalogQuoteItems(base.lines),
       String(shippingInput.serviceId || ""),
+      true,
     );
+    const snapshot = quoteSnapshot(rate);
 
     const order = quoteOrder(
       data.items,
@@ -97,6 +103,7 @@ export async function POST(request: Request) {
         shippingCents: order.shipping_cents,
         shippingService: rate.serviceId,
         shippingName: rate.company ? `${rate.company} ${rate.name}` : rate.name,
+        shippingQuoteJson: JSON.stringify(snapshot),
         totalCents: order.total_cents,
         paymentStatus: String(payment.status || "pending"),
         statusDetail: String(payment.status_detail || ""),

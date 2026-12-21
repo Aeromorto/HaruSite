@@ -31,7 +31,7 @@ export default function HomeContent() {
         <p className="reveal font-light text-base md:text-lg max-w-xl text-text/90 leading-relaxed">
           {t("brand.lead")}
         </p>
-        <div className="reveal relative aspect-[16/10] w-full max-w-2xl rounded-xl overflow-hidden mt-4 shadow-sm">
+        <div className="reveal relative aspect-[16/10] w-full max-w-2xl rounded-[0.95rem] overflow-hidden mt-4 shadow-sm">
           <ResponsiveImage
             alt={t("brand.alt")}
             src={asset("/background/marca-crina.jpg")}
@@ -44,15 +44,18 @@ export default function HomeContent() {
       </section>
 
       {/* Seção Por Que HARU */}
-      <section className="py-28 px-6 md:px-12 bg-olive-deep text-white flex flex-col gap-10" id="porque">
-        <div className="max-w-6xl mx-auto w-full">
-          <p className="reveal uppercase font-extralight tracking-widest text-xs text-white/70">
+      <section
+        className="py-[4.4rem] md:py-[6.8rem] px-6 md:px-12 bg-olive-deep text-white flex flex-col"
+        id="porque"
+      >
+        <div className="max-w-[76rem] mx-auto w-full">
+          <p className="reveal uppercase font-extralight tracking-widest text-xs text-white/70 mb-[1.12rem]">
             {t("why.kicker")}
           </p>
-          <h2 className="reveal font-[Cormorant_Garamond_Variable] text-4xl md:text-5xl font-medium mt-2">
+          <h2 className="reveal font-[Cormorant_Garamond_Variable] text-[clamp(1.76rem,3.2vw,2.56rem)] font-medium mb-[3.04rem]">
             {t("why.title")}
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-16 mt-12">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-[clamp(1.04rem,3.2vw,2.8rem)]">
             {(
               [
                 ["01", "why1.name", "why1.text"],
@@ -62,13 +65,17 @@ export default function HomeContent() {
             ).map(([index, name, text]) => (
               <article
                 key={index}
-                className="reveal flex flex-col gap-3"
+                className="reveal flex flex-col"
               >
-                <p className="font-extralight text-xs text-white/60 tracking-widest">{index}</p>
-                <h3 className="font-[Cormorant_Garamond_Variable] text-2xl md:text-3xl font-normal">
+                <p className="font-extralight text-[0.56rem] text-white/60 tracking-[0.22em] mb-[0.88rem]">
+                  {index}
+                </p>
+                <h3 className="font-[Cormorant_Garamond_Variable] text-[1.48rem] max-[700px]:text-[1.16rem] font-normal mb-[0.68rem]">
                   {t(name)}
                 </h3>
-                <p className="font-light text-sm text-white/80 leading-relaxed">{t(text)}</p>
+                <p className="font-light text-[0.784rem] text-white/80 leading-relaxed max-w-[28ch]">
+                  {t(text)}
+                </p>
               </article>
             ))}
           </div>
@@ -129,7 +136,7 @@ export default function HomeContent() {
           >
             <a
               className="btn btn-outline border-white/60 text-white hover:bg-white hover:text-forest font-light gap-2 px-5"
-              href="mailto:contato@harunaturais.com.br"
+              href="mailto:suporte@harunaturais.com.br"
               aria-label={t("contact.emailAria")}
             >
               <Mail size={16} />

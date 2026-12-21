@@ -34,6 +34,7 @@ export default function ProductPage({
   useEffect(() => {
     track({ kind: "product_view", productId: product.id, path: `/products/${product.slug}` });
   }, [product.id, product.slug]);
+
   const handleThumbClick = (index: number) => {
     if (index === active) return;
     setIsFading(true);
@@ -83,17 +84,17 @@ export default function ProductPage({
   };
 
   return (
-    <main id="conteudo" className="max-w-7xl mx-auto px-6 md:px-12 py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start">
+    <main id="conteudo" className="w-full max-w-7xl mx-auto px-6 md:px-12 pt-9 pb-14">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-9 lg:gap-x-[3.2rem] items-start">
         {/* Galeria de Fotos */}
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-[0.7rem]">
           <div
             ref={frameRef}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="relative overflow-hidden rounded-xl bg-black/5 aspect-square select-none cursor-zoom-in"
+            className="relative overflow-hidden rounded-[0.95rem] bg-ivory aspect-square select-none cursor-zoom-in"
           >
             <ResponsiveImage
               src={product.gallery[active]}
@@ -115,7 +116,7 @@ export default function ProductPage({
           </div>
 
           {/* Miniaturas */}
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-[0.55rem]">
             {product.gallery.map((src, i) => (
               <button
                 key={src}
@@ -123,7 +124,7 @@ export default function ProductPage({
                 onClick={() => handleThumbClick(i)}
                 aria-label={`Foto ${i + 1}`}
                 aria-current={i === active ? "true" : undefined}
-                className={`relative aspect-square rounded-lg overflow-hidden border-2 transition-all ${
+                className={`relative aspect-square rounded-[0.7rem] overflow-hidden border-2 transition-all ${
                   i === active
                     ? "border-olive-deep shadow-md opacity-100 ring-2 ring-olive/20"
                     : "border-transparent opacity-60 hover:opacity-100"
@@ -143,33 +144,33 @@ export default function ProductPage({
         </section>
 
         {/* Informações do Produto */}
-        <section className="flex flex-col gap-6 text-olive-deep">
+        <section className="flex flex-col text-olive-deep">
           <Link
             href="/#loja"
-            className="flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted hover:text-olive-deep font-light w-fit"
+            className="mb-[0.65rem] flex items-center gap-1.5 text-[0.72rem] uppercase tracking-[0.18em] text-olive hover:text-olive-deep font-light w-fit transition-colors"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={14} />
             {t("product.back")}
           </Link>
 
           <div>
-            <p className="text-xs uppercase tracking-widest text-muted font-light mb-1">
+            <p className="text-[0.72rem] uppercase tracking-[0.18em] text-olive font-light mb-[0.28rem]">
               {t("product.kicker")}
             </p>
-            <h1 className="font-[Cormorant_Garamond_Variable] text-4xl md:text-5xl font-medium">
+            <h1 className="font-[Cormorant_Garamond_Variable] text-[clamp(1.9rem,4vw,2.7rem)] leading-[1.08] tracking-[-0.015em] font-medium">
               {t(`${product.prefix}.name`)}
             </h1>
-            <p className="text-2xl font-normal text-olive-deep mt-2">
+            <p className="text-base tracking-[0.04em] font-normal text-olive-deep mt-[0.28rem]">
               {money(product.price)}
             </p>
           </div>
 
-          <p className="font-light text-base leading-relaxed text-text/90">
+          <p className="font-light text-[0.95rem] leading-[1.45] text-text mt-[0.7rem]">
             {t(`${product.prefix}.desc`)}
           </p>
 
           {/* Botões de Ação */}
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="grid grid-cols-2 max-[720px]:grid-cols-1 items-stretch gap-[0.55rem] mt-[0.9rem]">
             {product.available ? (
               <>
                 <button
@@ -178,14 +179,14 @@ export default function ProductPage({
                     add(product);
                     openCart();
                   }}
-                  className="btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1"
+                  className="btn btn-outline border-olive-deep text-olive-deep hover:bg-olive-deep hover:text-white font-light text-[0.72rem] uppercase tracking-[0.2em] h-[2.55rem] min-h-[2.55rem] px-[1.05rem]"
                 >
                   {t("cart.add")}
                 </button>
                 <button
                   type="button"
                   onClick={() => openCheckout(product)}
-                  className="btn bg-olive-deep text-white hover:bg-forest font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 shadow-sm"
+                  className="btn bg-olive-deep text-white hover:bg-forest font-light text-[0.72rem] uppercase tracking-[0.2em] h-[2.55rem] min-h-[2.55rem] px-[1.05rem] shadow-sm"
                 >
                   {t("product.order")}
                 </button>
@@ -194,7 +195,7 @@ export default function ProductPage({
               <button
                 type="button"
                 disabled
-                className="btn btn-outline border-olive-deep text-olive-deep font-light text-xs uppercase tracking-widest px-8 py-3.5 flex-1 opacity-60 cursor-not-allowed"
+                className="btn btn-outline border-olive-deep text-olive-deep font-light text-[0.72rem] uppercase tracking-[0.2em] h-[2.55rem] min-h-[2.55rem] px-[1.05rem] opacity-60 cursor-not-allowed col-span-2 max-[720px]:col-span-1"
               >
                 {t("product.unavailable")}
               </button>
@@ -202,19 +203,22 @@ export default function ProductPage({
           </div>
 
           {/* Linha de Confiança */}
-          <div className="flex items-center gap-2 text-xs text-muted font-light border-y py-3 my-2">
-            <ShieldCheck size={18} className="text-olive flex-shrink-0" />
+          <div className="flex items-start gap-[0.5rem] mt-[0.75rem] py-[0.55rem] border-y border-olive-deep/[0.14] text-[0.88rem] leading-[1.4] text-muted font-light">
+            <ShieldCheck className="h-[1.05rem] w-[1.05rem] mt-[0.15rem] text-olive flex-shrink-0" />
             <span>{t("trust.line")}</span>
           </div>
 
           {/* Tabela de Especificações */}
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-2">
+          <dl className="grid grid-cols-2 max-[720px]:grid-cols-1 gap-x-[1.35rem] gap-y-[0.65rem] mt-[0.7rem]">
             {specs.map((spec) => (
-              <div key={spec.label} className="border-b border-black/5 pb-2">
-                <dt className="text-xs uppercase tracking-widest text-muted font-light">
+              <div
+                key={spec.label}
+                className="flex flex-col gap-[0.2rem] min-w-0 pb-[0.45rem] border-b border-olive-deep/[0.12] last:col-span-full max-[720px]:last:col-span-1"
+              >
+                <dt className="text-[0.72rem] uppercase tracking-[0.16em] text-olive font-light">
                   {t(spec.label)}
                 </dt>
-                <dd className="text-sm font-normal text-text mt-0.5">
+                <dd className="text-sm font-light text-text">
                   {t(spec.value)}
                 </dd>
               </div>
@@ -223,20 +227,20 @@ export default function ProductPage({
 
           {/* Calculadora de Frete */}
           {product.available && (
-            <div className="pt-2">
+            <div className="mt-[0.7rem]">
               <Shipping slug={product.slug} />
             </div>
           )}
 
           {/* Métodos de Pagamento */}
-          <section className="border-t pt-6 flex flex-col gap-3">
-            <h2 className="text-xs uppercase tracking-widest text-muted font-medium">
+          <section className="mt-[0.7rem] pt-[0.65rem] border-t border-olive-deep/[0.14] flex flex-col">
+            <h2 className="text-[0.72rem] uppercase tracking-[0.16em] text-olive font-normal">
               {t("product.pay")}
             </h2>
-            <p className="text-xs text-muted font-light leading-relaxed">
+            <p className="mt-[0.25rem] text-[0.88rem] leading-[1.4] text-muted font-light">
               {t("product.payLead")}
             </p>
-            <div className="flex flex-wrap items-center gap-4 text-xs font-light text-text/80 pt-1">
+            <div className="mt-[0.5rem] flex flex-wrap items-center gap-x-[0.9rem] gap-y-[0.45rem] text-[0.7rem] uppercase tracking-[0.1em] font-light text-olive-deep">
               <span className="flex items-center gap-1.5 border px-2.5 py-1.5 rounded bg-white/40">
                 <QrCode size={16} />
                 {t("product.pix")}
@@ -261,7 +265,7 @@ export default function ProductPage({
             <p className="text-xs uppercase tracking-widest text-muted font-light">
               {t("product.also")}
             </p>
-            <h2 className="font-[Cormorant_Garamond_Variable] text-3xl md:text-4xl font-medium mt-1">
+            <h2 className="font-[Cormorant_Garamond_Variable] text-[clamp(1.85rem,3vw,2.35rem)] font-medium mt-1">
               {t("shop.title")}
             </h2>
           </div>

@@ -17,8 +17,8 @@ export default function UseNotesContent() {
   const { t } = useI18n();
 
   return (
-    <main id="conteudo" className="max-w-4xl mx-auto px-6 md:px-12 py-16">
-      <section className="flex flex-col gap-8 text-text max-w-2xl">
+    <main id="conteudo" className="w-full max-w-7xl mx-auto px-6 md:px-12 py-16">
+      <section className="flex flex-col gap-8 text-text max-w-[44rem]">
         <div className="reveal">
           <LegalTitle subtitle={t("use.kicker")} title={t("use.h1")} />
         </div>

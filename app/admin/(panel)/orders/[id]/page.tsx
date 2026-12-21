@@ -1,8 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findOrderById } from "@/app/_lib/store";
+import { findOrderById, findShipmentRecord } from "@/app/_lib/store";
+import { environment as shipmentEnvironment } from "@/app/_lib/melhor-envio";
 import ShippingForm from "../../../_components/shippingForm";
-import { PAYMENT_LABEL, SHIPPING_LABEL, brl } from "../../../_components/adminChrome";
+import ShipmentActions from "../../../_components/shipmentActions";
+import {
+  PAYMENT_LABEL,
+  SHIPPING_LABEL,
+  brl,
+  paymentBadge,
+  shippingBadge,
+} from "../../../_components/adminChrome";
 
 export const dynamic = "force-dynamic";
 
@@ -37,72 +45,142 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const order = await findOrderById(id);
   if (!order) notFound();
+  const shipment = await findShipmentRecord(order.reference, shipmentEnvironment()).catch(
+    () => undefined,
+  );
   const items = parseJson<Line[]>(order.itemsJson, []);
   const address = parseJson<Address>(order.addressJson, {});
 
   return (
     <>
-      <Link href="/admin/orders" className="text-sm underline">
-        Voltar aos pedidos
+      <Link href="/orders" className="btn btn-ghost btn-sm -ml-3 w-fit text-xs uppercase tracking-widest text-muted">
+        ← Voltar aos pedidos
       </Link>
-      <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">{order.reference}</h1>
-      <p className="text-sm">
-        {PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}
-        {order.statusDetail ? ` · ${order.statusDetail}` : ""}
-        {order.live ? " · produção" : " · teste"}
-      </p>
-      <section className="admin-split">
-        <div className="flex flex-col gap-1 text-sm">
-          <h2 className="text-lg">Cliente</h2>
-          <p>{address.name || order.name}</p>
+
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-5xl">
+            {order.reference}
+          </h1>
+          <span className={paymentBadge(order.paymentStatus)}>
+            {PAYMENT_LABEL[order.paymentStatus] || order.paymentStatus}
+          </span>
+          <span className={shippingBadge(order.shippingStatus)}>
+            {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
+          </span>
+          <span className="badge badge-sm badge-ghost whitespace-nowrap">
+            {order.live ? "produção" : "teste"}
+          </span>
+        </div>
+        <p className="text-sm text-muted">
+          {order.statusDetail ? `${order.statusDetail} · ` : ""}
+          Criado em {new Date(order.createdAt).toLocaleString("pt-BR")} · atualizado em{" "}
+          {new Date(order.updatedAt).toLocaleString("pt-BR")}
+          {order.customerId ? (
+            <>
+              {" · "}
+              <Link href={`/customers/${order.customerId}`} className="text-olive-deep underline underline-offset-4">
+                Ver cliente
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-2 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">Cliente</h2>
+          <p className="font-medium">{address.name || order.name || "—"}</p>
           <p>{order.email}</p>
           <p>WhatsApp: {order.whatsapp || address.whatsapp || "—"}</p>
-          <p>
+          <p className="mt-2 text-muted">
             {address.street} {address.number}
             {address.complement ? `, ${address.complement}` : ""}
           </p>
-          <p>
+          <p className="text-muted">
             {address.district} · {address.city}/{address.uf} · {address.cep}
           </p>
         </div>
-        <div>
-          <h2 className="mb-2 text-lg">Itens</h2>
-          <ul className="flex flex-col gap-2 text-sm">
+
+        <div className="flex flex-col gap-2 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+            Itens e totais
+          </h2>
+          <ul className="flex flex-col gap-1">
             {items.map((item, index) => (
-              <li key={`${item.id}-${index}`} className="flex justify-between border-b border-black/10 py-1">
+              <li key={`${item.id}-${index}`} className="flex justify-between gap-3 border-b border-black/10 py-1.5">
                 <span>
                   {item.title} × {item.quantity}
                 </span>
-                <span>{item.unit_price != null ? brl(Math.round(item.unit_price * 100) * (item.quantity || 1)) : ""}</span>
+                <span className="whitespace-nowrap">
+                  {item.unit_price != null ? brl(Math.round(item.unit_price * 100) * (item.quantity || 1)) : ""}
+                </span>
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-col gap-1 text-sm">
+          <div className="mt-2 flex flex-col gap-1">
             {order.discountCents > 0 && (
-              <p className="flex justify-between">
+              <p className="flex justify-between gap-3">
                 <span>Desconto{order.coupon ? ` (${order.coupon})` : ""}</span>
                 <span>-{brl(order.discountCents)}</span>
               </p>
             )}
             {order.shippingCents > 0 && (
-              <p className="flex justify-between">
+              <p className="flex justify-between gap-3">
                 <span>
                   Frete{order.shippingName ? ` · ${order.shippingName}` : ""}
                 </span>
                 <span>{brl(order.shippingCents)}</span>
               </p>
             )}
-            <p className="flex justify-between font-medium">
+            <p className="flex justify-between gap-3 font-medium text-olive-deep">
               <span>Total</span>
               <span>{brl(order.totalCents)}</span>
             </p>
           </div>
         </div>
       </section>
-      <p className="text-sm">
-        Envio: {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
-      </p>
-      <ShippingForm id={order.id} current={order.shippingStatus} />
+
+      <section className="flex flex-col gap-4 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+            Envio e etiqueta
+          </h2>
+          <span className={shippingBadge(order.shippingStatus)}>
+            {SHIPPING_LABEL[order.shippingStatus] || order.shippingStatus}
+          </span>
+        </div>
+        {shipment ? (
+          <div className="flex flex-col gap-1">
+            <p>Status da etiqueta: {shipment.status}</p>
+            {shipment.tracking ? (
+              <p>
+                Rastreio:{" "}
+                <a
+                  href={`https://www.melhorrastreio.com.br/rastreio/${encodeURIComponent(shipment.tracking)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-olive-deep underline underline-offset-4"
+                >
+                  {shipment.tracking}
+                </a>
+              </p>
+            ) : (
+              <p className="text-muted">Rastreio ainda não disponível.</p>
+            )}
+            {shipment.priceCents != null ? <p>Custo da etiqueta: {brl(shipment.priceCents)}</p> : null}
+            <p className="text-xs text-muted">
+              Atualizado em {new Date(shipment.updatedAt).toLocaleString("pt-BR")} · {shipment.environment}
+            </p>
+            <div className="mt-2">
+              <ShipmentActions reference={shipment.reference} status={shipment.status} />
+            </div>
+          </div>
+        ) : (
+          <p className="text-muted">Nenhuma etiqueta registrada para este pedido.</p>
+        )}
+        <ShippingForm id={order.id} current={order.shippingStatus} />
+      </section>
     </>
   );
 }

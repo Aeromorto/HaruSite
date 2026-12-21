@@ -5,6 +5,7 @@
 
 import { createHmac, timingSafeEqual } from "crypto";
 import { PRODUCTS } from "@/app/_data/products";
+import { adminUrl } from "./site";
 
 export class PayError extends Error {
   code: string;
@@ -19,18 +20,12 @@ export class PayError extends Error {
   }
 }
 
-const CATALOG_TITLES: Record<string, string> = {
-  p1: "Escova de bambu",
-  p2: "Par",
-  p4: "Casa",
-};
-
 /** Só produtos disponíveis no catálogo público podem ser cobrados. */
 export const CATALOG: Record<string, { title: string; cents: number }> = Object.fromEntries(
   PRODUCTS.filter((product) => product.available).map((product) => [
     product.id,
     {
-      title: CATALOG_TITLES[product.id] || product.slug,
+      title: product.title,
       cents: Math.round(product.price * 100),
     },
   ]),
@@ -414,18 +409,25 @@ export function originOk(request: Request, requireOrigin = false) {
     request.headers.get("host") || request.headers.get("x-forwarded-host") || requestHost;
 
   const site = (process.env.SITE_URL || "").trim();
-  let allowedHost = "";
+  const allowedHosts: string[] = [];
   if (process.env.NODE_ENV === "production" && site) {
     try {
-      allowedHost = new URL(site).host;
+      allowedHosts.push(new URL(site).host);
     } catch {
-      allowedHost = "";
+      // sem host válido do site
+    }
+    try {
+      allowedHosts.push(new URL(adminUrl()).host);
+    } catch {
+      // sem host válido do admin
     }
   }
 
   try {
     const originHost = new URL(candidate).host;
-    return allowedHost ? originHost === allowedHost : Boolean(host) && originHost === host;
+    return allowedHosts.length > 0
+      ? allowedHosts.includes(originHost)
+      : Boolean(host) && originHost === host;
   } catch {
     return false;
   }

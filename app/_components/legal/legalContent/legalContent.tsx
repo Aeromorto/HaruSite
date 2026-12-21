@@ -11,8 +11,8 @@ export default function LegalContent({ kind }: { kind: LegalKind }) {
   const doc = LEGAL_DOCS[kind][lang];
 
   return (
-    <main id="conteudo" className="max-w-4xl mx-auto px-6 md:px-12 py-16">
-      <section className="flex flex-col gap-10 text-text max-w-2xl">
+    <main id="conteudo" className="w-full max-w-7xl mx-auto px-6 md:px-12 py-16">
+      <section className="flex flex-col gap-10 text-text max-w-[40rem]">
         <div className="reveal">
           <LegalTitle subtitle={doc.kicker} title={doc.title} />
         </div>

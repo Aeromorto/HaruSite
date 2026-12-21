@@ -28,7 +28,15 @@ function recipient(raw: unknown): Recipient {
   const src = record(raw);
   const name = text(src.name, 2, 100, "to.name");
   const document = String(src.document ?? "").replace(/\D/g, "");
-  if (!/^\d{11}$/.test(document)) throw new HttpError(400, "to.document", "Documento inválido");
+  const companyDocument = String(src.companyDocument ?? src.company_document ?? "").replace(/\D/g, "");
+  if (companyDocument) {
+    if (!/^\d{14}$/.test(companyDocument)) {
+      throw new HttpError(400, "to.companyDocument", "CNPJ inválido");
+    }
+  } else if (!/^\d{11}$/.test(document)) {
+    throw new HttpError(400, "to.document", "Documento inválido");
+  }
+  const stateRegister = optionalText(src.stateRegister ?? src.state_register, 30);
   const phoneRaw = String(src.phone ?? "").replace(/\D/g, "");
   if (phoneRaw && !/^\d{10,11}$/.test(phoneRaw)) {
     throw new HttpError(400, "to.phone", "Telefone inválido");
@@ -44,6 +52,8 @@ function recipient(raw: unknown): Recipient {
   return {
     name,
     document,
+    companyDocument: companyDocument || undefined,
+    stateRegister,
     phone: phoneRaw || undefined,
     email,
     address: text(src.address, 1, 120, "to.address"),

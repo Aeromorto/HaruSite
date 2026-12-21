@@ -42,6 +42,12 @@ export interface PreviewResult {
   alreadyConfirmed: boolean;
 }
 
+export interface UnsubscribePreview {
+  valid: boolean;
+  lang: NewsletterLang;
+  alreadyUnsubscribed: boolean;
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_COOLDOWN_MS = 60_000;
 export const NEWSLETTER_TOKEN_HOURS = 48;
@@ -123,10 +129,19 @@ export async function startNewsletterSignup(
   const at = nowIso();
   const expiresAt = new Date(Date.now() + NEWSLETTER_TOKEN_HOURS * 3600_000).toISOString();
   if (existing) {
-    await db.run(
-      "UPDATE newsletter_signups SET status='pending',token_hash=?,expires_at=?,lang=?,updated_at=? WHERE id=?",
+    const { changes } = await db.run(
+      `UPDATE newsletter_signups
+       SET status='pending',token_hash=?,expires_at=?,lang=?,updated_at=?,confirmed_at=NULL
+       WHERE id=? AND status<>'confirmed'`,
       [tokenHash, expiresAt, lang, at, existing.id],
     );
+    if (!changes) {
+      const current = await byEmail(email);
+      if (current?.status === "confirmed") {
+        return { token: "", lang: current.lang, alreadyConfirmed: true, send: false };
+      }
+      throw new Error("newsletter: conflito ao atualizar inscrição");
+    }
   } else {
     try {
       await db.run(
@@ -141,10 +156,19 @@ export async function startNewsletterSignup(
       if (again.status === "confirmed") {
         return { token: "", lang: again.lang, alreadyConfirmed: true, send: false };
       }
-      await db.run(
-        "UPDATE newsletter_signups SET status='pending',token_hash=?,expires_at=?,lang=?,updated_at=? WHERE id=?",
+      const { changes } = await db.run(
+        `UPDATE newsletter_signups
+         SET status='pending',token_hash=?,expires_at=?,lang=?,updated_at=?,confirmed_at=NULL
+         WHERE id=? AND status<>'confirmed'`,
         [tokenHash, expiresAt, lang, at, again.id],
       );
+      if (!changes) {
+        const current = await byEmail(email);
+        if (current?.status === "confirmed") {
+          return { token: "", lang: current.lang, alreadyConfirmed: true, send: false };
+        }
+        throw new Error("newsletter: conflito ao atualizar inscrição");
+      }
     }
   }
   return { token, lang, alreadyConfirmed: false, send: true };
@@ -159,11 +183,13 @@ export async function confirmNewsletterSignup(token: string): Promise<ConfirmRes
   if (row.status !== "pending") return { ok: false, lang };
   if (!row.expires_at || row.expires_at <= nowIso()) return { ok: false, lang };
   const at = nowIso();
-  await db.run(
+  const { changes } = await db.run(
     "UPDATE newsletter_signups SET status='confirmed',confirmed_at=?,updated_at=? WHERE id=? AND status='pending'",
     [at, at, row.id],
   );
-  return { ok: true, lang };
+  if (changes) return { ok: true, lang };
+  const current = await byToken(token);
+  return { ok: current?.status === "confirmed", lang };
 }
 
 /** GET só valida o link e mostra o botão; não altera o status. */
@@ -179,4 +205,46 @@ export async function previewNewsletterSignup(token: string): Promise<PreviewRes
     Boolean(row.expires_at) &&
     String(row.expires_at) > nowIso();
   return { valid, lang, alreadyConfirmed: false };
+}
+
+/** GET do link de descadastro: só valida e mostra o botão. */
+export async function previewNewsletterUnsubscribe(
+  token: string,
+): Promise<UnsubscribePreview> {
+  const row = await byToken(token);
+  if (!row) return { valid: false, lang: "pt", alreadyUnsubscribed: false };
+  const lang = langOf(row.lang);
+  if (row.status === "unsubscribed") {
+    return { valid: false, lang, alreadyUnsubscribed: true };
+  }
+  if (row.status === "pending") {
+    const valid =
+      Boolean(row.expires_at) && String(row.expires_at) > nowIso();
+    return { valid, lang, alreadyUnsubscribed: false };
+  }
+  return { valid: row.status === "confirmed", lang, alreadyUnsubscribed: false };
+}
+
+/** POST do descadastro: idempotente e sem confirmação de e-mail em claro. */
+export async function unsubscribeNewsletterSignup(
+  token: string,
+): Promise<ConfirmResult> {
+  const row = await byToken(token);
+  if (!row) return { ok: false, lang: "pt" };
+  const lang = langOf(row.lang);
+  if (row.status === "unsubscribed") return { ok: true, lang };
+  if (row.status === "pending") {
+    if (!row.expires_at || row.expires_at <= nowIso()) {
+      return { ok: false, lang };
+    }
+  } else if (row.status !== "confirmed") {
+    return { ok: false, lang };
+  }
+  const { changes } = await db.run(
+    "UPDATE newsletter_signups SET status='unsubscribed',updated_at=? WHERE id=? AND status IN ('pending','confirmed')",
+    [nowIso(), row.id],
+  );
+  if (changes) return { ok: true, lang };
+  const current = await byToken(token);
+  return { ok: current?.status === "unsubscribed", lang };
 }

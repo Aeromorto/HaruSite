@@ -13,6 +13,7 @@ import type Lenis from "lenis";
 import { asset } from "@/app/_lib/assets";
 import { useI18n } from "@/app/_lib/i18n";
 import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
+import { scrollPageTo } from "../smoothScroll/smoothScroll";
 
 // No SSR o useLayoutEffect não roda; no cliente garante que o cleanup do
 // ScrollTrigger aconteça ANTES de o React remover o DOM (evita removeChild
@@ -198,13 +199,26 @@ function Hero() {
   }, []);
 
   const handleScrollDown = () => {
-    const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis;
-    const target = document.querySelector("#loja") as HTMLElement | null;
-    if (target) {
-      if (lenis) lenis.scrollTo(target, { offset: -72 });
-      else target.scrollIntoView({ behavior: "smooth" });
-    }
+    scrollPageTo("#loja");
   };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+      if (event.key !== "Enter" && event.key !== "ArrowDown") return;
+      const root = document.documentElement;
+      if (root.classList.contains("cart-open") || root.classList.contains("nav-open")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (event.key === "Enter" && target?.closest("button, a, summary")) return;
+      const track = trackRef.current;
+      if (!track || track.getBoundingClientRect().bottom <= 8) return;
+      event.preventDefault();
+      scrollPageTo("#loja", false, 0.55);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div ref={trackRef} className="hero-track relative">
@@ -263,7 +277,7 @@ function Hero() {
         {/* Marca */}
         <div
           ref={brandRef}
-          className="absolute inset-0 z-[3] flex flex-col justify-center items-center text-center select-none"
+          className="absolute inset-0 z-[3] flex flex-col justify-center items-center text-center select-none pt-8 pb-[4.5rem]"
         >
           <div
             className="hero-enter"
@@ -303,7 +317,7 @@ function Hero() {
             e.stopPropagation();
             handleScrollDown();
           }}
-          className="absolute bottom-12 w-full z-[4] flex flex-col items-center gap-1 text-white/90 drop-shadow-lg cursor-pointer hover:text-white transition-colors"
+          className="absolute bottom-7 w-full z-[4] flex flex-col items-center gap-1 text-white/90 drop-shadow-lg cursor-pointer hover:text-white transition-colors"
         >
           <span
             className="text-xs uppercase tracking-[0.3em] font-light hero-enter-fade"

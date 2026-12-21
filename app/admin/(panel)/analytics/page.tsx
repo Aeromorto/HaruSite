@@ -62,45 +62,58 @@ export default async function AnalyticsPage() {
 
   return (
     <>
-      <h1 className="font-[Cormorant_Garamond_Variable] text-5xl">Cestas e visitas</h1>
-      <section className="admin-cards">
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Sessões no site</p>
-          <p className="text-3xl">{visitCount}</p>
+      <h1 className="font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-5xl">
+        Cestas e visitas
+      </h1>
+
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Sessões no site</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {visitCount}
+          </p>
         </article>
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Cestas sem compra</p>
-          <p className="text-3xl">{abandoned.length}</p>
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Cestas sem compra</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {abandoned.length}
+          </p>
         </article>
-        <article className="border border-black/10 p-4">
-          <p className="text-sm">Viram produto e não compraram</p>
-          <p className="text-3xl">{looked.length}</p>
+        <article className="border border-black/10 bg-white/50 p-4 sm:p-5">
+          <p className="text-xs uppercase tracking-[0.16em] text-muted">Viram produto e não compraram</p>
+          <p className="mt-2 font-[Cormorant_Garamond_Variable] text-3xl font-medium text-olive-deep sm:text-4xl">
+            {looked.length}
+          </p>
         </article>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg">Produtos deixados na cesta</h2>
+      <section className="flex flex-col gap-3 border border-black/10 bg-white/40 p-4 sm:p-5">
+        <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+          Produtos deixados na cesta
+        </h2>
         <ul className="flex flex-col gap-3 text-sm">
           {abandoned.map(([sessionId, lines]) => (
-            <li key={sessionId} className="border-b border-black/10 pb-2">
+            <li key={sessionId} className="break-words border-b border-black/10 pb-3 last:border-b-0 last:pb-0">
               <p>{emailOf.get(sessionId) || "sem e-mail"} · {phoneOf.get(sessionId) || "sem WhatsApp"}</p>
-              <p>{lines.map((line) => `${line.slug || line.id} × ${line.qty}`).join(", ")}</p>
+              <p className="text-muted">{lines.map((line) => `${line.slug || line.id} × ${line.qty}`).join(", ")}</p>
             </li>
           ))}
-          {abandoned.length === 0 && <li>Nenhuma cesta abandonada.</li>}
+          {abandoned.length === 0 && <li className="text-muted">Nenhuma cesta abandonada.</li>}
         </ul>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg">Quem viu um produto e não comprou</h2>
+      <section className="flex flex-col gap-3 border border-black/10 bg-white/40 p-4 sm:p-5">
+        <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+          Quem viu um produto e não comprou
+        </h2>
         <ul className="flex flex-col gap-3 text-sm">
           {looked.map(([sessionId, products]) => (
-            <li key={sessionId} className="border-b border-black/10 pb-2">
+            <li key={sessionId} className="break-words border-b border-black/10 pb-3 last:border-b-0 last:pb-0">
               <p>{emailOf.get(sessionId) || "sem e-mail"} · {phoneOf.get(sessionId) || "sem WhatsApp"}</p>
-              <p>{[...products].join(", ")}</p>
+              <p className="text-muted">{[...products].join(", ")}</p>
             </li>
           ))}
-          {looked.length === 0 && <li>Nenhuma visita sem compra.</li>}
+          {looked.length === 0 && <li className="text-muted">Nenhuma visita sem compra.</li>}
         </ul>
       </section>
     </>
