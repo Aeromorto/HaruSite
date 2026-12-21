@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findOrderById, findShipmentRecord } from "@/app/_lib/store";
 import ShippingForm from "../../../_components/shippingForm";
+import ShipmentActions from "../../../_components/shipmentActions";
 import {
   PAYMENT_LABEL,
   SHIPPING_LABEL,
@@ -168,6 +169,9 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             <p className="text-xs text-muted">
               Atualizado em {new Date(shipment.updatedAt).toLocaleString("pt-BR")} · {shipment.environment}
             </p>
+            <div className="mt-2">
+              <ShipmentActions reference={shipment.reference} status={shipment.status} />
+            </div>
           </div>
         ) : (
           <p className="text-muted">Nenhuma etiqueta registrada para este pedido.</p>

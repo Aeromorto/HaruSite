@@ -15,6 +15,7 @@ export interface OrderRecord {
   shippingCents: number;
   shippingService: string;
   shippingName: string;
+  shippingQuoteJson: string;
   totalCents: number;
   paymentStatus: string;
   statusDetail: string;
@@ -40,6 +41,7 @@ export interface NewOrder {
   shippingCents: number;
   shippingService?: string;
   shippingName?: string;
+  shippingQuoteJson?: string;
   totalCents: number;
   paymentStatus?: string;
   statusDetail?: string;
@@ -63,6 +65,7 @@ interface OrderRow {
   shipping_cents: number;
   shipping_service: string;
   shipping_name: string;
+  shipping_quote_json: string | null;
   total_cents: number;
   payment_status: string;
   status_detail: string;
@@ -76,7 +79,7 @@ interface OrderRow {
 }
 
 const ORDER_COLUMNS = `id,reference,payment_id,email,whatsapp,name,address_json,items_json,
- subtotal_cents,discount_cents,shipping_cents,shipping_service,shipping_name,total_cents,
+ subtotal_cents,discount_cents,shipping_cents,shipping_service,shipping_name,shipping_quote_json,total_cents,
  payment_status,status_detail,shipping_status,live,session_id,coupon,created_at,updated_at,customer_id`;
 
 function mapOrder(row: OrderRow): OrderRecord {
@@ -94,6 +97,7 @@ function mapOrder(row: OrderRow): OrderRecord {
     shippingCents: row.shipping_cents,
     shippingService: row.shipping_service,
     shippingName: row.shipping_name,
+    shippingQuoteJson: row.shipping_quote_json ?? "",
     totalCents: row.total_cents,
     paymentStatus: row.payment_status,
     statusDetail: row.status_detail,
@@ -113,7 +117,7 @@ export async function createOrder(input: NewOrder): Promise<OrderRecord> {
   const id = randomUUID();
   const at = now();
   await db.run(
-    `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       input.reference,
@@ -128,6 +132,7 @@ export async function createOrder(input: NewOrder): Promise<OrderRecord> {
       input.shippingCents,
       input.shippingService || "",
       input.shippingName || "",
+      input.shippingQuoteJson || null,
       input.totalCents,
       input.paymentStatus || "pending",
       input.statusDetail || "",

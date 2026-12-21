@@ -1,11 +1,19 @@
 import { db } from "./db";
 import { HttpError } from "./http";
 import { environment, post, UnknownOutcomeError } from "./melhor-envio";
-import { detailedQuote, shippableItems, type QuoteItem } from "./shipping";
+import {
+  detailedQuote,
+  parseQuoteSnapshot,
+  shippableItems,
+  type QuoteItem,
+} from "./shipping";
+import { findOrderByReference } from "./store";
 
 export interface Recipient {
   name: string;
   document: string;
+  companyDocument?: string;
+  stateRegister?: string;
   phone?: string;
   email?: string;
   address: string;
@@ -24,6 +32,10 @@ export interface Shipment {
   status: string;
   tracking: string | null;
   price_cents: number | null;
+  service_id: string | null;
+  quote_cents: number | null;
+  cost_diff_cents: number | null;
+  cart_expires_at: string | null;
 }
 
 interface RemoteStatus {
@@ -44,7 +56,12 @@ function sender(commercial: boolean) {
     // A API pede um ou outro: CNPJ para empresa, CPF para pessoa física.
     document: e.SHIP_FROM_COMPANY_DOCUMENT ? undefined : e.SHIP_FROM_DOCUMENT,
     company_document: e.SHIP_FROM_COMPANY_DOCUMENT || undefined,
-    state_register: commercial ? e.SHIP_FROM_STATE_REGISTER : undefined,
+    // Envio não comercial de PJ deve ir como isento de inscrição estadual.
+    state_register: commercial
+      ? e.SHIP_FROM_STATE_REGISTER
+      : e.SHIP_FROM_COMPANY_DOCUMENT
+        ? "ISENTO"
+        : undefined,
     address: e.SHIP_FROM_ADDRESS,
     number: e.SHIP_FROM_NUMBER,
     district: e.SHIP_FROM_DISTRICT,
@@ -76,11 +93,17 @@ function agency(): number | undefined {
 
 export async function findShipment(reference: string): Promise<Shipment> {
   const row = await db.first<Shipment>(
-    "SELECT reference,environment,melhor_envio_id,status,tracking,price_cents FROM shipments WHERE reference=? AND environment=?",
+    `SELECT reference,environment,melhor_envio_id,status,tracking,price_cents,
+       service_id,quote_cents,cost_diff_cents,cart_expires_at
+     FROM shipments WHERE reference=? AND environment=?`,
     [reference, environment()],
   );
   if (!row) throw new HttpError(404, "not_found", "Envio não encontrado");
   return row;
+}
+
+function cartExpired(row: Pick<Shipment, "cart_expires_at">): boolean {
+  return Boolean(row.cart_expires_at && Date.parse(row.cart_expires_at) <= Date.now());
 }
 
 async function setStatus(reference: string, status: string) {
@@ -113,15 +136,37 @@ export async function createShipment(
   }
   const from = sender(Boolean(invoiceKey));
   const items = await shippableItems(input);
-  const rate = (await detailedQuote(to.cep, input, true)).find(
-    (item) => item.serviceId === serviceId,
-  );
+  const order = await findOrderByReference(reference).catch(() => undefined);
+  const snapshot = parseQuoteSnapshot(order?.shippingQuoteJson);
+  const saved =
+    snapshot && snapshot.serviceId === serviceId && snapshot.packages.length > 0
+      ? snapshot
+      : null;
+  const rate =
+    saved ??
+    (await detailedQuote(to.cep, input, true)).find(
+      (item) => item.serviceId === serviceId,
+    );
   if (!rate) throw new HttpError(400, "service", "Serviço indisponível para este envio");
   // Correios, J&T e Loggi aceitam um volume por etiqueta.
   if (rate.packages.length !== 1) {
     throw new HttpError(400, "volume", "O envio precisa caber em um único volume");
   }
   const box = rate.packages[0];
+  const existing = await db.first<{ status: string; cart_expires_at: string | null }>(
+    "SELECT status,cart_expires_at FROM shipments WHERE reference=? AND environment=?",
+    [reference, environment()],
+  );
+  if (existing) {
+    const reusable =
+      ["cancelled", "canceled"].includes(existing.status) ||
+      (existing.status === "cart" && cartExpired({ cart_expires_at: existing.cart_expires_at }));
+    if (!reusable) throw new HttpError(409, "exists", "Pedido já tem envio");
+    await db.run("DELETE FROM shipments WHERE reference=? AND environment=?", [
+      reference,
+      environment(),
+    ]);
+  }
   const { changes } = await db.run(
     "INSERT INTO shipments(reference,environment,status) VALUES(?,?,'creating') ON CONFLICT DO NOTHING",
     [reference, environment()],
@@ -134,7 +179,15 @@ export async function createShipment(
       from,
       to: {
         name: to.name,
-        document: to.document,
+        ...(to.companyDocument
+          ? {
+              company_document: to.companyDocument,
+              state_register: to.stateRegister,
+            }
+          : {
+              document: to.document,
+              state_register: to.stateRegister || (!invoiceKey ? "ISENTO" : undefined),
+            }),
         phone: to.phone,
         email: to.email,
         address: to.address,
@@ -171,9 +224,22 @@ export async function createShipment(
       },
     });
     if (!created.id) throw new UnknownOutcomeError("Resposta sem id do envio");
+    const priceCents = Math.round(Number(created.price ?? 0) * 100);
+    const cartExpiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
     await db.run(
-      "UPDATE shipments SET melhor_envio_id=?,status='cart',price_cents=?,updated_at=datetime('now') WHERE reference=?",
-      [created.id, Math.round(Number(created.price ?? 0) * 100), reference],
+      `UPDATE shipments
+       SET melhor_envio_id=?,status='cart',price_cents=?,service_id=?,quote_cents=?,
+         cost_diff_cents=?,cart_expires_at=?,updated_at=datetime('now')
+       WHERE reference=?`,
+      [
+        created.id,
+        priceCents,
+        serviceId,
+        rate.priceCents,
+        priceCents - rate.priceCents,
+        cartExpiresAt,
+        reference,
+      ],
     );
   } catch (error) {
     // Recusa clara libera nova tentativa; resultado incerto fica travado para conferência.
@@ -187,6 +253,13 @@ export async function createShipment(
 /** Compra a etiqueta com o saldo da carteira. A troca de status impede compra dupla. */
 export async function buyShipment(reference: string) {
   const row = await findShipment(reference);
+  if (row.status === "cart" && cartExpired(row)) {
+    throw new HttpError(
+      409,
+      "cart_expired",
+      "O carrinho do Melhor Envio expirou (7 dias); crie o envio novamente",
+    );
+  }
   const { changes } = await db.run(
     "UPDATE shipments SET status='buying',updated_at=datetime('now') WHERE reference=? AND status='cart'",
     [reference],
@@ -225,11 +298,32 @@ export async function generateShipment(reference: string) {
 }
 
 export async function printShipment(reference: string) {
+  const row = await findShipment(reference);
   const { url } = await post<{ url: string }>("shipment/print", {
-    mode: "private",
+    // Link público funciona sem sessão do Melhor Envio no navegador do admin.
+    mode: process.env.MELHOR_ENVIO_PRINT_MODE === "private" ? "private" : "public",
     orders: [await remoteId(reference)],
   });
-  return { url };
+  return { url, status: row.status };
+}
+
+export async function cancelShipment(
+  reference: string,
+  description = "Cancelamento solicitado pela loja",
+) {
+  const row = await findShipment(reference);
+  if (["delivered", "canceled", "cancelled"].includes(row.status)) {
+    throw new HttpError(409, "status", `Envio está em "${row.status}"`);
+  }
+  const id = await remoteId(reference);
+  const result = await post<Record<string, { canceled?: boolean }>>("shipment/cancel", {
+    order: { id, reason_id: "2", description },
+  });
+  if (result[id]?.canceled === false) {
+    throw new HttpError(409, "cancel", "A transportadora não permitiu o cancelamento");
+  }
+  await setStatus(reference, "cancelled");
+  return findShipment(reference);
 }
 
 export async function syncShipment(reference: string) {
@@ -241,15 +335,57 @@ export async function syncShipment(reference: string) {
   return findShipment(reference);
 }
 
+const STATUS_RANK: Record<string, number> = {
+  pending: 1,
+  cart: 1,
+  released: 2,
+  generated: 3,
+  received: 4,
+  posted: 5,
+  paused: 5.2,
+  suspended: 5.3,
+  undelivered: 5.4,
+  delivered: 6,
+  canceled: 7,
+  cancelled: 7,
+};
+
 /** Webhooks podem repetir ou chegar fora de ordem; o estado final não volta atrás. */
 export async function applyShipment(id: string, data?: RemoteStatus, confirmed = false) {
   if (typeof data?.status !== "string") return;
   // Um "pending" atrasado reabriria a compra: só vale quando consultado agora.
   if (data.status === "pending" && !confirmed) return;
   const status = data.status === "pending" ? "cart" : data.status;
+  const row = await db.first<{ status: string; reference: string }>(
+    "SELECT status,reference FROM shipments WHERE melhor_envio_id=? AND environment=?",
+    [id, environment()],
+  );
+  if (!row) return;
+  if (["delivered", "canceled", "cancelled"].includes(row.status)) return;
+  const currentRank = STATUS_RANK[row.status];
+  const nextRank = STATUS_RANK[status];
+  if (nextRank == null) return;
+  if (currentRank != null && nextRank < currentRank) return;
   await db.run(
     `UPDATE shipments SET status=?,tracking=COALESCE(?,tracking),updated_at=datetime('now')
-     WHERE melhor_envio_id=? AND environment=? AND status NOT IN ('delivered','canceled','cancelled')`,
+     WHERE melhor_envio_id=? AND environment=?`,
     [status, data.tracking ?? null, id, environment()],
   );
+  const now = new Date().toISOString();
+  if (status === "posted") {
+    await db.run(
+      "UPDATE orders SET shipping_status='shipped',updated_at=? WHERE reference=? AND shipping_status IN ('pending','preparing')",
+      [now, row.reference],
+    );
+  } else if (status === "delivered") {
+    await db.run(
+      "UPDATE orders SET shipping_status='delivered',updated_at=? WHERE reference=? AND shipping_status<>'cancelled'",
+      [now, row.reference],
+    );
+  } else if (status === "canceled" || status === "cancelled") {
+    await db.run(
+      "UPDATE orders SET shipping_status='cancelled',updated_at=? WHERE reference=? AND shipping_status<>'delivered'",
+      [now, row.reference],
+    );
+  }
 }

@@ -55,6 +55,57 @@ export interface DetailedRate extends ShippingRate {
   packages: RemotePackage[];
 }
 
+/** Dados da cotação escolhida no checkout, guardados no pedido. */
+export interface QuoteSnapshot {
+  serviceId: string;
+  name: string;
+  company: string;
+  priceCents: number;
+  minDays: number;
+  maxDays: number;
+  packages: RemotePackage[];
+  quotedAt: string;
+}
+
+export function quoteSnapshot(rate: DetailedRate): QuoteSnapshot {
+  return {
+    serviceId: rate.serviceId,
+    name: rate.name,
+    company: rate.company,
+    priceCents: rate.priceCents,
+    minDays: rate.minDays,
+    maxDays: rate.maxDays,
+    packages: rate.packages,
+    quotedAt: new Date().toISOString(),
+  };
+}
+
+export function parseQuoteSnapshot(value: string | null | undefined): QuoteSnapshot | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<QuoteSnapshot>;
+    if (
+      typeof parsed.serviceId !== "string" ||
+      !Number.isFinite(Number(parsed.priceCents)) ||
+      !Array.isArray(parsed.packages)
+    ) {
+      return null;
+    }
+    return {
+      serviceId: parsed.serviceId,
+      name: String(parsed.name ?? ""),
+      company: String(parsed.company ?? ""),
+      priceCents: Number(parsed.priceCents),
+      minDays: Number(parsed.minDays ?? 0),
+      maxDays: Number(parsed.maxDays ?? 0),
+      packages: parsed.packages as RemotePackage[],
+      quotedAt: String(parsed.quotedAt ?? ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface ShippingQuote {
   rates: ShippingRate[];
   live: boolean;
@@ -252,7 +303,7 @@ export async function detailedQuote(
     if (hit) return hit;
   }
 
-  const data = await post<RemoteRate[]>("shipment/calculate", payload);
+  const data = await post<RemoteRate[]>("shipment/calculate", payload, { idempotent: true });
   if (!Array.isArray(data)) throw new HttpError(503, "upstream", "Cotação inválida");
   const rates: DetailedRate[] = [];
   for (const rate of data) {
@@ -274,7 +325,8 @@ export async function detailedQuote(
     });
   }
   rates.sort((a, b) => a.priceCents - b.priceCents);
-  put(key, rates);
+  // Lista vazia costuma ser falha temporária da transportadora: não fixar por 10 min.
+  if (rates.length > 0) put(key, rates);
   return rates;
 }
 
@@ -288,8 +340,10 @@ export async function quoteShipping(
   }
   const rates = await detailedQuote(cep, input);
   return {
+    // O carrinho só monta uma etiqueta de um volume por envio (Correios, J&T e
+    // Loggi não aceitam múltiplos volumes; a loja não usa multi-volume).
     rates: rates
-      .filter(({ packages }) => environment() !== "production" || packages.length === 1)
+      .filter(({ packages }) => packages.length === 1)
       .map(({ serviceId, name, company, priceCents, minDays, maxDays }) => ({
         serviceId,
         name,
@@ -308,9 +362,17 @@ export async function selectedShipping(
   uf: string,
   input: QuoteItem[],
   serviceId: string,
-): Promise<ShippingRate> {
-  const quote = await quoteShipping(cep, uf, input);
-  const rate = quote.rates.find((item) => item.serviceId === serviceId);
+  fresh = false,
+): Promise<DetailedRate> {
+  if (!realShippingConfigured()) {
+    const estimate = estimateRates(cep, input).find((item) => item.serviceId === serviceId);
+    if (!estimate) throw new HttpError(400, "shipping", "Serviço de envio indisponível");
+    return { ...estimate, packages: [] };
+  }
+  const rates = await detailedQuote(cep, input, fresh);
+  const rate = rates.find(
+    (item) => item.serviceId === serviceId && item.packages.length === 1,
+  );
   if (!rate) throw new HttpError(400, "shipping", "Serviço de envio indisponível");
   return rate;
 }

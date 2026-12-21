@@ -1,5 +1,6 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { db } from "@/app/_lib/db";
 import { jsonError } from "@/app/_lib/http";
 import { webhookSecret } from "@/app/_lib/melhor-envio";
 import { applyShipment } from "@/app/_lib/shipments";
@@ -24,9 +25,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false }, { status: 401 });
   }
   try {
-    const body = JSON.parse(raw) as { data?: { id?: unknown; status?: string; tracking?: string } };
+    const body = JSON.parse(raw) as {
+      event?: unknown;
+      data?: { id?: unknown; status?: string; tracking?: string };
+    };
     const data = body?.data;
-    if (typeof data?.id === "string") await applyShipment(data.id, data);
+    if (typeof data?.id === "string") {
+      const event = typeof body?.event === "string" ? body.event : "unknown";
+      const payloadHash = createHash("sha256").update(raw).digest("hex");
+      const { changes } = await db.run(
+        `INSERT OR IGNORE INTO shipment_events
+           (external_id,event,status,payload,payload_hash)
+         VALUES(?,?,?,?,?)`,
+        [data.id, event, data.status ?? null, raw, payloadHash],
+      );
+      if (changes) await applyShipment(data.id, data);
+    }
     return NextResponse.json({ ok: true, received: true });
   } catch (error) {
     return jsonError(error);
