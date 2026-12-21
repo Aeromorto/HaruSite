@@ -126,6 +126,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     itemsRef.current = items;
   }, [items]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("cart-open", isOpen);
+    return () => root.classList.remove("cart-open");
+  }, [isOpen]);
+
   const applyAccount = useCallback(
     (payload: { profile: AccountProfile | null; cart: CartLine[] }, options: { syncCart?: boolean } = {}) => {
       if (!payload.profile) return null;

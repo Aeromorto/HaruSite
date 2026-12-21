@@ -54,6 +54,7 @@ body {
   font-family: 'Outfit Variable', sans-serif;
   color: var(--h-text);
   background-color: var(--h-ivory);
+  overflow-x: clip;
   transition: background-color var(--theme-time) var(--theme-ease),
     color var(--theme-time) var(--theme-ease);
 }

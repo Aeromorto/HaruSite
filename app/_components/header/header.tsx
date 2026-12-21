@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import HeaderNavButtons from "./headerNavButtons";
@@ -11,9 +11,15 @@ import CartDrawer from "../cart/cartDrawer";
 export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("nav-open", mobileMenuOpen);
+    return () => root.classList.remove("nav-open");
+  }, [mobileMenuOpen]);
+
   return (
     <header
-      className="sticky top-0 z-40 bg-ivory/85 backdrop-blur-md border-b border-black/5 text-olive-deep transition-colors"
+      className="sticky top-0 z-40 bg-ivory/[0.66] backdrop-blur-md border-b border-black/5 text-olive-deep transition-colors"
       id="header"
     >
       <nav className="max-w-7xl mx-auto px-6 md:px-12 h-18 flex items-center justify-between">
@@ -31,7 +37,7 @@ export default function Header() {
             <HeaderNavButtons />
           </ul>
 
-          <div className="flex items-center gap-1 border-l border-black/10 pl-6">
+          <div className="flex items-center gap-[0.15rem] border-l border-olive-deep/[0.14] ml-[0.15rem] pl-[0.85rem]">
             <ThemeToggle />
             <LanguageToggle showLabel={false} />
             <CartDrawer id="cart-drawer-desktop" />
