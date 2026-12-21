@@ -32,7 +32,16 @@ Abra `http://localhost:3000`. Sem as variáveis `CLOUDFLARE_*`, o app usa
 
 As migrações ficam em `db/migrations/` e são o schema oficial. O `wrangler.jsonc`
 da raiz só serve para aplicar migrações e ajustar medidas; ele não publica um
-Worker.
+Worker. O runner local controla o histórico em `schema_migrations`; o D1 remoto
+usa a tabela própria do Wrangler (`d1_migrations`), então cada ambiente aplica
+as mesmas migrações uma única vez.
+
+O catálogo (nome, preço e disponibilidade) vive em `app/_data/products.ts`; o
+banco guarda apenas as medidas de embalagem por slug em `product_packages`.
+Datas de negócio usam texto ISO-8601 UTC de largura fixa; OAuth e limitadores
+de taxa usam epoch em milissegundos. Informe as medidas de cada produto antes
+de cotar frete real (o painel do Melhor Envio exige embalagem verificada em
+produção).
 
 ```bash
 # SQLite local (.data/haru.db)
@@ -121,8 +130,10 @@ best-effort: falha de e-mail não derruba checkout, webhook nem painel, e fica
 no log do servidor com o ID do Resend.
 
 As Cartas usam dupla confirmação: o formulário grava em `newsletter_signups`
-(migração `006_newsletter.sql`), envia `cartas-confirmacao` e só confirma no
-clique do link.
+(migrações `006_newsletter.sql` a `012_model_cleanup.sql`), envia
+`cartas-confirmacao` e só confirma no clique do link. O descadastro usa o mesmo
+token em `/api/newsletter/unsubscribe` (GET só mostra a confirmação; o POST
+altera o status).
 
 ## Conta sem senha
 

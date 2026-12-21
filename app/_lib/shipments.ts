@@ -95,10 +95,12 @@ export async function findShipment(reference: string): Promise<Shipment> {
   const row = await db.first<Shipment>(
     `SELECT reference,environment,melhor_envio_id,status,tracking,price_cents,
        service_id,quote_cents,cost_diff_cents,cart_expires_at
-     FROM shipments WHERE reference=? AND environment=?`,
-    [reference, environment()],
+     FROM shipments WHERE reference=?`,
+    [reference],
   );
-  if (!row) throw new HttpError(404, "not_found", "Envio não encontrado");
+  if (!row || row.environment !== environment()) {
+    throw new HttpError(404, "not_found", "Envio não encontrado");
+  }
   return row;
 }
 
@@ -106,11 +108,48 @@ function cartExpired(row: Pick<Shipment, "cart_expires_at">): boolean {
   return Boolean(row.cart_expires_at && Date.parse(row.cart_expires_at) <= Date.now());
 }
 
-async function setStatus(reference: string, status: string) {
-  await db.run(
-    "UPDATE shipments SET status=?,updated_at=datetime('now') WHERE reference=?",
-    [status, reference],
+const STATUS_RANK: Record<string, number> = {
+  pending: 1,
+  cart: 1,
+  released: 2,
+  generated: 3,
+  received: 4,
+  posted: 5,
+  paused: 5.2,
+  suspended: 5.3,
+  undelivered: 5.4,
+  delivered: 6,
+  canceled: 7,
+  cancelled: 7,
+};
+
+const STATUS_RANK_SQL = `CASE status
+  WHEN 'pending' THEN 1 WHEN 'cart' THEN 1 WHEN 'released' THEN 2
+  WHEN 'generated' THEN 3 WHEN 'received' THEN 4 WHEN 'posted' THEN 5
+  WHEN 'paused' THEN 5.2 WHEN 'suspended' THEN 5.3 WHEN 'undelivered' THEN 5.4
+  WHEN 'delivered' THEN 6 WHEN 'canceled' THEN 7 WHEN 'cancelled' THEN 7
+  ELSE 0 END`;
+
+const FINAL_STATUSES = "('delivered','canceled','cancelled')";
+
+async function setStatus(reference: string, status: string, from?: string) {
+  const at = new Date().toISOString();
+  if (from) {
+    const { changes } = await db.run(
+      "UPDATE shipments SET status=?,updated_at=? WHERE reference=? AND status=?",
+      [status, at, reference, from],
+    );
+    return changes > 0;
+  }
+  const rank = STATUS_RANK[status] ?? 0;
+  const { changes } = await db.run(
+    `UPDATE shipments SET status=?,updated_at=?
+     WHERE reference=?
+       AND (status=? OR (status NOT IN ${FINAL_STATUSES}
+         AND (${STATUS_RANK_SQL}) <= ?))`,
+    [status, at, reference, status, rank],
   );
+  return changes > 0;
 }
 
 export async function createShipment(
@@ -136,8 +175,9 @@ export async function createShipment(
   }
   const from = sender(Boolean(invoiceKey));
   const items = await shippableItems(input);
-  const order = await findOrderByReference(reference).catch(() => undefined);
-  const snapshot = parseQuoteSnapshot(order?.shippingQuoteJson);
+  const order = await findOrderByReference(reference);
+  if (!order) throw new HttpError(404, "not_found", "Pedido não encontrado");
+  const snapshot = parseQuoteSnapshot(order.shippingQuoteJson);
   const saved =
     snapshot && snapshot.serviceId === serviceId && snapshot.packages.length > 0
       ? snapshot
@@ -153,19 +193,23 @@ export async function createShipment(
     throw new HttpError(400, "volume", "O envio precisa caber em um único volume");
   }
   const box = rate.packages[0];
-  const existing = await db.first<{ status: string; cart_expires_at: string | null }>(
-    "SELECT status,cart_expires_at FROM shipments WHERE reference=? AND environment=?",
-    [reference, environment()],
+  const existing = await db.first<{
+    status: string;
+    cart_expires_at: string | null;
+    environment: string;
+  }>(
+    "SELECT status,cart_expires_at,environment FROM shipments WHERE reference=?",
+    [reference],
   );
   if (existing) {
+    if (existing.environment !== environment()) {
+      throw new HttpError(409, "exists", "Pedido já tem envio em outro ambiente");
+    }
     const reusable =
       ["cancelled", "canceled"].includes(existing.status) ||
       (existing.status === "cart" && cartExpired({ cart_expires_at: existing.cart_expires_at }));
     if (!reusable) throw new HttpError(409, "exists", "Pedido já tem envio");
-    await db.run("DELETE FROM shipments WHERE reference=? AND environment=?", [
-      reference,
-      environment(),
-    ]);
+    await db.run("DELETE FROM shipments WHERE reference=?", [reference]);
   }
   const { changes } = await db.run(
     "INSERT INTO shipments(reference,environment,status) VALUES(?,?,'creating') ON CONFLICT DO NOTHING",
@@ -229,7 +273,7 @@ export async function createShipment(
     await db.run(
       `UPDATE shipments
        SET melhor_envio_id=?,status='cart',price_cents=?,service_id=?,quote_cents=?,
-         cost_diff_cents=?,cart_expires_at=?,updated_at=datetime('now')
+         cost_diff_cents=?,cart_expires_at=?,updated_at=?
        WHERE reference=?`,
       [
         created.id,
@@ -238,13 +282,17 @@ export async function createShipment(
         rate.priceCents,
         priceCents - rate.priceCents,
         cartExpiresAt,
+        new Date().toISOString(),
         reference,
       ],
     );
   } catch (error) {
     // Recusa clara libera nova tentativa; resultado incerto fica travado para conferência.
-    if (error instanceof UnknownOutcomeError) await setStatus(reference, "unknown");
-    else await db.run("DELETE FROM shipments WHERE reference=?", [reference]);
+    if (error instanceof UnknownOutcomeError) {
+      await setStatus(reference, "unknown", "creating");
+    } else {
+      await db.run("DELETE FROM shipments WHERE reference=?", [reference]);
+    }
     throw error;
   }
   return findShipment(reference);
@@ -261,18 +309,20 @@ export async function buyShipment(reference: string) {
     );
   }
   const { changes } = await db.run(
-    "UPDATE shipments SET status='buying',updated_at=datetime('now') WHERE reference=? AND status='cart'",
-    [reference],
+    "UPDATE shipments SET status='buying',updated_at=? WHERE reference=? AND status='cart'",
+    [new Date().toISOString(), reference],
   );
   if (!changes) throw new HttpError(409, "status", `Envio está em "${row.status}"`);
   try {
     await post("shipment/checkout", { orders: [row.melhor_envio_id] });
   } catch (error) {
     // Sem resposta, a compra pode ter ocorrido: use a sincronização antes de repetir.
-    if (!(error instanceof UnknownOutcomeError)) await setStatus(reference, "cart");
+    if (!(error instanceof UnknownOutcomeError)) {
+      await setStatus(reference, "cart", "buying");
+    }
     throw error;
   }
-  await setStatus(reference, "released");
+  await setStatus(reference, "released", "buying");
   return findShipment(reference);
 }
 
@@ -322,7 +372,12 @@ export async function cancelShipment(
   if (result[id]?.canceled === false) {
     throw new HttpError(409, "cancel", "A transportadora não permitiu o cancelamento");
   }
-  await setStatus(reference, "cancelled");
+  if (await setStatus(reference, "cancelled")) {
+    await db.run(
+      "UPDATE orders SET shipping_status='cancelled',updated_at=? WHERE reference=? AND shipping_status NOT IN ('delivered','cancelled')",
+      [new Date().toISOString(), reference],
+    );
+  }
   return findShipment(reference);
 }
 
@@ -335,21 +390,6 @@ export async function syncShipment(reference: string) {
   return findShipment(reference);
 }
 
-const STATUS_RANK: Record<string, number> = {
-  pending: 1,
-  cart: 1,
-  released: 2,
-  generated: 3,
-  received: 4,
-  posted: 5,
-  paused: 5.2,
-  suspended: 5.3,
-  undelivered: 5.4,
-  delivered: 6,
-  canceled: 7,
-  cancelled: 7,
-};
-
 /** Webhooks podem repetir ou chegar fora de ordem; o estado final não volta atrás. */
 export async function applyShipment(id: string, data?: RemoteStatus, confirmed = false) {
   if (typeof data?.status !== "string") return;
@@ -361,31 +401,42 @@ export async function applyShipment(id: string, data?: RemoteStatus, confirmed =
     [id, environment()],
   );
   if (!row) return;
-  if (["delivered", "canceled", "cancelled"].includes(row.status)) return;
   const currentRank = STATUS_RANK[row.status];
   const nextRank = STATUS_RANK[status];
   if (nextRank == null) return;
   if (currentRank != null && nextRank < currentRank) return;
-  await db.run(
-    `UPDATE shipments SET status=?,tracking=COALESCE(?,tracking),updated_at=datetime('now')
-     WHERE melhor_envio_id=? AND environment=?`,
-    [status, data.tracking ?? null, id, environment()],
+  // delivered/cancelado são finais: não regride, mas repete o mesmo estado para
+  // reconciliar o pedido se uma tentativa anterior falhou no meio.
+  if (["delivered", "canceled", "cancelled"].includes(row.status) && row.status !== status) {
+    return;
+  }
+  const at = new Date().toISOString();
+  // Condição no próprio UPDATE evita que um webhook atrasado sobrescreva uma
+  // transição mais avançada gravada entre a leitura e a escrita.
+  const { changes } = await db.run(
+    `UPDATE shipments SET status=?,tracking=COALESCE(?,tracking),updated_at=?
+     WHERE melhor_envio_id=? AND environment=?
+       AND (status=? OR (status NOT IN ${FINAL_STATUSES}
+         AND (${STATUS_RANK_SQL}) <= ?))`,
+    [status, data.tracking ?? null, at, id, environment(), status, nextRank],
   );
-  const now = new Date().toISOString();
+  if (!changes) return;
   if (status === "posted") {
     await db.run(
-      "UPDATE orders SET shipping_status='shipped',updated_at=? WHERE reference=? AND shipping_status IN ('pending','preparing')",
-      [now, row.reference],
+      `UPDATE orders SET shipping_status='shipped',updated_at=?,shipped_at=COALESCE(shipped_at,?)
+       WHERE reference=? AND shipping_status IN ('pending','preparing')`,
+      [at, at, row.reference],
     );
   } else if (status === "delivered") {
     await db.run(
-      "UPDATE orders SET shipping_status='delivered',updated_at=? WHERE reference=? AND shipping_status<>'cancelled'",
-      [now, row.reference],
+      `UPDATE orders SET shipping_status='delivered',updated_at=?,delivered_at=COALESCE(delivered_at,?)
+       WHERE reference=? AND shipping_status NOT IN ('cancelled','delivered')`,
+      [at, at, row.reference],
     );
   } else if (status === "canceled" || status === "cancelled") {
     await db.run(
-      "UPDATE orders SET shipping_status='cancelled',updated_at=? WHERE reference=? AND shipping_status<>'delivered'",
-      [now, row.reference],
+      "UPDATE orders SET shipping_status='cancelled',updated_at=? WHERE reference=? AND shipping_status NOT IN ('delivered','cancelled')",
+      [at, row.reference],
     );
   }
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findOrderById, findShipmentRecord } from "@/app/_lib/store";
+import { environment as shipmentEnvironment } from "@/app/_lib/melhor-envio";
 import ShippingForm from "../../../_components/shippingForm";
 import ShipmentActions from "../../../_components/shipmentActions";
 import {
@@ -44,7 +45,9 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const order = await findOrderById(id);
   if (!order) notFound();
-  const shipment = await findShipmentRecord(order.reference).catch(() => undefined);
+  const shipment = await findShipmentRecord(order.reference, shipmentEnvironment()).catch(
+    () => undefined,
+  );
   const items = parseJson<Line[]>(order.itemsJson, []);
   const address = parseJson<Address>(order.addressJson, {});
 

@@ -1,8 +1,8 @@
 /**
  * Grava peso (g) e medidas (cm) da embalagem usados na cotação do Melhor Envio.
- *   npm run package:set -- escova 120 5 4 25            SQLite local
- *   npm run package:set -- escova 120 5 4 25 --remote   D1 de produção
- *   npm run package:set -- escova 120 5 4 25 --local    D1 do wrangler dev
+ *   npm run db:package:set -- escova 120 5 4 25            SQLite local
+ *   npm run db:package:set -- escova 120 5 4 25 --remote   D1 de produção
+ *   npm run db:package:set -- escova 120 5 4 25 --local    D1 do wrangler dev
  */
 const { DatabaseSync } = require("node:sqlite");
 const { spawnSync } = require("node:child_process");
@@ -17,13 +17,13 @@ const [slug, ...raw] = args.filter((a) => a !== d1 && a !== "--provisional");
 const n = raw.map(Number);
 if (!slug || !/^[a-z0-9-]{1,60}$/.test(slug) || n.length !== 4 || n.some((v) => !Number.isSafeInteger(v) || v <= 0)) {
   console.error(
-    "Uso: npm run package:set -- <slug> <peso_g> <largura_cm> <altura_cm> <comprimento_cm> [--local|--remote] [--provisional]",
+    "Uso: npm run db:package:set -- <slug> <peso_g> <largura_cm> <altura_cm> <comprimento_cm> [--local|--remote] [--provisional]",
   );
   process.exit(1);
 }
 
-const SQL = `UPDATE variants SET weight_g=?,width_cm=?,height_cm=?,length_cm=?,package_verified=?
-  WHERE product_id=(SELECT id FROM products WHERE slug=?)`;
+const SQL = `UPDATE product_packages SET weight_g=?,width_cm=?,height_cm=?,length_cm=?,package_verified=?
+  WHERE slug=?`;
 const dimensions = [...n, Number(!provisional)];
 let changes;
 
@@ -32,7 +32,7 @@ if (d1) {
   let i = 0;
   const values = [...dimensions, `'${slug}'`];
   // RETURNING porque o D1 local não informa quantas linhas mudaram.
-  const command = SQL.replace(/\?/g, () => values[i++]).replace(/\s+/g, " ") + " RETURNING sku";
+  const command = SQL.replace(/\?/g, () => values[i++]).replace(/\s+/g, " ") + " RETURNING slug";
   const r = spawnSync(
     "npx",
     ["wrangler", "d1", "execute", "haru", d1, "--json", "--command", command],

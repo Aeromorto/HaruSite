@@ -47,7 +47,7 @@ export default async function CustomerDetail({ params }: { params: Promise<{ id:
         </div>
         <div className="flex flex-col gap-2 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
           <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">Endereço</h2>
-          <p className="font-medium">{address.name || "—"}</p>
+          <p className="font-medium">{customer.name || "—"}</p>
           <p>
             {address.street || ""} {address.number || ""}
             {address.complement ? `, ${address.complement}` : ""}

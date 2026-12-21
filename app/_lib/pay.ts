@@ -20,18 +20,12 @@ export class PayError extends Error {
   }
 }
 
-const CATALOG_TITLES: Record<string, string> = {
-  p1: "Escova de bambu",
-  p2: "Par",
-  p4: "Casa",
-};
-
 /** Só produtos disponíveis no catálogo público podem ser cobrados. */
 export const CATALOG: Record<string, { title: string; cents: number }> = Object.fromEntries(
   PRODUCTS.filter((product) => product.available).map((product) => [
     product.id,
     {
-      title: CATALOG_TITLES[product.id] || product.slug,
+      title: product.title,
       cents: Math.round(product.price * 100),
     },
   ]),

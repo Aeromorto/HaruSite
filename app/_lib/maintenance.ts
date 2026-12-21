@@ -2,6 +2,8 @@ import { db } from "./db";
 
 /** Eventos de navegação ficam no máximo 90 dias; depois são eliminados. */
 export const VISIT_RETENTION_DAYS = 90;
+/** Payloads de webhook de envio ficam um ano para auditoria/rastreio. */
+export const SHIPMENT_EVENT_RETENTION_DAYS = 365;
 const TOKEN_RETENTION_DAYS = 7;
 const PURGE_INTERVAL_MS = 60 * 60_000;
 
@@ -11,14 +13,15 @@ export interface PurgeResult {
   adminSessions: number;
   oauthStates: number;
   rateLimits: number;
-  newsletterTokens: number;
+  newsletterPending: number;
   visits: number;
+  shipmentEvents: number;
 }
 
 /**
  * Expurgo dos dados que já cumpriram a finalidade (LGPD): tokens e sessões
- * expirados, limitadores antigos, tokens pendentes de newsletter vencidos e
- * eventos de navegação além do período de retenção. Pedidos não são apagados
+ * expirados, limitadores antigos, inscrições pendentes vencidas, eventos de
+ * navegação além da retenção e webhooks antigos. Pedidos não são apagados
  * (guarda fiscal/consumerista).
  */
 export async function purgeExpiredData(now = new Date()): Promise<PurgeResult> {
@@ -28,6 +31,9 @@ export async function purgeExpiredData(now = new Date()): Promise<PurgeResult> {
   ).toISOString();
   const visitCutoff = new Date(
     now.getTime() - VISIT_RETENTION_DAYS * 86_400_000,
+  ).toISOString();
+  const shipmentEventCutoff = new Date(
+    now.getTime() - SHIPMENT_EVENT_RETENTION_DAYS * 86_400_000,
   ).toISOString();
   const ms = now.getTime();
 
@@ -51,13 +57,17 @@ export async function purgeExpiredData(now = new Date()): Promise<PurgeResult> {
     "DELETE FROM rate_limits WHERE reset_at<?",
     [ms - 86_400_000],
   );
-  const newsletterTokens = await db.run(
-    "UPDATE newsletter_signups SET token_hash=NULL,expires_at=NULL WHERE status='pending' AND expires_at IS NOT NULL AND expires_at<?",
+  const newsletterPending = await db.run(
+    "DELETE FROM newsletter_signups WHERE status='pending' AND expires_at IS NOT NULL AND expires_at<?",
     [iso],
   );
   const visits = await db.run(
     "DELETE FROM visits WHERE created_at<?",
     [visitCutoff],
+  );
+  const shipmentEvents = await db.run(
+    "DELETE FROM shipment_events WHERE received_at<?",
+    [shipmentEventCutoff],
   );
 
   return {
@@ -66,8 +76,9 @@ export async function purgeExpiredData(now = new Date()): Promise<PurgeResult> {
     adminSessions: adminSessions.changes,
     oauthStates: oauthStates.changes,
     rateLimits: rateLimits.changes,
-    newsletterTokens: newsletterTokens.changes,
+    newsletterPending: newsletterPending.changes,
     visits: visits.changes,
+    shipmentEvents: shipmentEvents.changes,
   };
 }
 

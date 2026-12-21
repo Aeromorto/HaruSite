@@ -170,7 +170,8 @@ export function validateQuoteItems(input: unknown): QuoteItem[] {
     const row = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
     const slug = String(row.slug || "");
     if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw new HttpError(400, "items", "Produto inválido");
-    if (getProduct(slug)?.available === false) {
+    const product = getProduct(slug);
+    if (!product || !product.available) {
       throw new HttpError(400, "product", "Produto indisponível");
     }
     if (seen.has(slug)) throw new HttpError(400, "items", "Produto repetido");
@@ -200,28 +201,27 @@ export function normalizeCep(value: unknown): string {
   return cep;
 }
 
-/** Preço, peso e medidas vêm do banco; do cliente só entram slug e quantidade. */
+/** Preço e dados do produto vêm do catálogo; do banco vêm só as medidas. */
 export async function shippableItems(input: QuoteItem[]): Promise<ShippableItem[]> {
   const current = environment();
   const result: ShippableItem[] = [];
   for (const { slug, quantity } of input) {
+    const product = getProduct(slug);
+    if (!product || !product.available) {
+      throw new HttpError(400, "product", "Produto indisponível");
+    }
     const row = await db.first<{
-      slug: string;
-      name: string;
-      price_cents: number;
       weight_g: number | null;
       width_cm: number | null;
       height_cm: number | null;
       length_cm: number | null;
       package_verified: number;
     }>(
-      `SELECT p.slug,p.name,v.price_cents,v.weight_g,v.width_cm,v.height_cm,v.length_cm,
-       v.package_verified
-       FROM products p JOIN variants v ON v.product_id=p.id
-       WHERE p.slug=? AND p.active=1`,
+      `SELECT weight_g,width_cm,height_cm,length_cm,package_verified
+       FROM product_packages WHERE slug=?`,
       [slug],
     );
-    if (!row) throw new HttpError(400, "product", "Produto indisponível");
+    if (!row) throw new HttpError(503, "package", `Embalagem não cadastrada: ${slug}`);
     if (!row.weight_g || !row.width_cm || !row.height_cm || !row.length_cm) {
       throw new HttpError(503, "package", `Produto sem peso ou medidas: ${slug}`);
     }
@@ -229,9 +229,9 @@ export async function shippableItems(input: QuoteItem[]): Promise<ShippableItem[
       throw new HttpError(503, "package", `Medidas de envio ainda não confirmadas: ${slug}`);
     }
     result.push({
-      slug: row.slug,
-      name: row.name,
-      priceCents: row.price_cents,
+      slug: product.slug,
+      name: product.title,
+      priceCents: Math.round(product.price * 100),
       quantity,
       weightG: row.weight_g,
       widthCm: row.width_cm,

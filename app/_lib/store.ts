@@ -26,6 +26,9 @@ export interface OrderRecord {
   customerId: string;
   createdAt: string;
   updatedAt: string;
+  paidAt: string;
+  shippedAt: string;
+  deliveredAt: string;
 }
 
 export interface NewOrder {
@@ -76,11 +79,19 @@ interface OrderRow {
   customer_id: string | null;
   created_at: string;
   updated_at: string;
+  paid_at: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
 }
 
 const ORDER_COLUMNS = `id,reference,payment_id,email,whatsapp,name,address_json,items_json,
  subtotal_cents,discount_cents,shipping_cents,shipping_service,shipping_name,shipping_quote_json,total_cents,
- payment_status,status_detail,shipping_status,live,session_id,coupon,created_at,updated_at,customer_id`;
+ payment_status,status_detail,shipping_status,live,session_id,coupon,customer_id,created_at,updated_at,
+ paid_at,shipped_at,delivered_at`;
+
+const ORDER_INSERT_SQL = `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (${ORDER_COLUMNS.split(",")
+  .map(() => "?")
+  .join(",")})`;
 
 function mapOrder(row: OrderRow): OrderRecord {
   return {
@@ -108,46 +119,99 @@ function mapOrder(row: OrderRow): OrderRecord {
     customerId: row.customer_id ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    paidAt: row.paid_at ?? "",
+    shippedAt: row.shipped_at ?? "",
+    deliveredAt: row.delivered_at ?? "",
   };
 }
 
 const now = () => new Date().toISOString();
 
+function addressSnapshot(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value ?? {};
+  const address = { ...(value as Record<string, unknown>) };
+  // Nome e WhatsApp já ficam nas colunas do pedido; o JSON guarda o endereço.
+  delete address.name;
+  delete address.whatsapp;
+  return address;
+}
+
 export async function createOrder(input: NewOrder): Promise<OrderRecord> {
   const id = randomUUID();
   const at = now();
-  await db.run(
-    `INSERT INTO orders (${ORDER_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [
-      id,
-      input.reference,
-      input.paymentId || null,
-      input.email || "",
-      input.whatsapp || "",
-      input.name || "",
-      JSON.stringify(input.address ?? {}),
-      JSON.stringify(input.items ?? []),
-      input.subtotalCents,
-      input.discountCents,
-      input.shippingCents,
-      input.shippingService || "",
-      input.shippingName || "",
-      input.shippingQuoteJson || null,
-      input.totalCents,
-      input.paymentStatus || "pending",
-      input.statusDetail || "",
-      "pending",
-      input.live ? 1 : 0,
-      input.sessionId || "",
-      input.coupon || "",
-      at,
-      at,
-      input.customerId || null,
-    ],
-  );
-  const order = await findOrderById(id);
-  if (!order) throw new Error("Pedido não gravado");
-  return order;
+  const paymentStatus = input.paymentStatus || "pending";
+  const statusDetail = input.statusDetail || "";
+  const paidAt = paymentStatus === "approved" || paymentStatus === "authorized" ? at : null;
+  const addressJson = JSON.stringify(addressSnapshot(input.address ?? {}));
+  const itemsJson = JSON.stringify(input.items ?? []);
+  const email = input.email || "";
+  const whatsapp = input.whatsapp || "";
+  const name = input.name || "";
+  const shippingService = input.shippingService || "";
+  const shippingName = input.shippingName || "";
+  const shippingQuoteJson = input.shippingQuoteJson || null;
+  const live = Boolean(input.live);
+  const sessionId = input.sessionId || "";
+  const coupon = input.coupon || "";
+  const customerId = input.customerId || null;
+  await db.run(ORDER_INSERT_SQL, [
+    id,
+    input.reference,
+    input.paymentId || null,
+    email,
+    whatsapp,
+    name,
+    addressJson,
+    itemsJson,
+    input.subtotalCents,
+    input.discountCents,
+    input.shippingCents,
+    shippingService,
+    shippingName,
+    shippingQuoteJson,
+    input.totalCents,
+    paymentStatus,
+    statusDetail,
+    "pending",
+    live ? 1 : 0,
+    sessionId,
+    coupon,
+    customerId,
+    at,
+    at,
+    paidAt,
+    null,
+    null,
+  ]);
+  return {
+    id,
+    reference: input.reference,
+    paymentId: input.paymentId || "",
+    email,
+    whatsapp,
+    name,
+    addressJson,
+    itemsJson,
+    subtotalCents: input.subtotalCents,
+    discountCents: input.discountCents,
+    shippingCents: input.shippingCents,
+    shippingService,
+    shippingName,
+    shippingQuoteJson: input.shippingQuoteJson || "",
+    totalCents: input.totalCents,
+    paymentStatus,
+    statusDetail,
+    shippingStatus: "pending",
+    live,
+    sessionId,
+    coupon,
+    customerId: input.customerId || "",
+    createdAt: at,
+    updatedAt: at,
+    paidAt: paidAt || "",
+    shippedAt: "",
+    deliveredAt: "",
+  };
 }
 
 export function findOrderById(id: string) {
@@ -204,8 +268,14 @@ export async function updateOrderPayment(
   }
   if (where.length === 0) return 0;
 
-  const sets = ["payment_status=?", "status_detail=?", "updated_at=?"];
-  const setParams: SqlParam[] = [paymentStatus, statusDetail, now()];
+  const at = now();
+  const sets = [
+    "payment_status=?",
+    "status_detail=?",
+    "updated_at=?",
+    "paid_at=CASE WHEN ? IN ('approved','authorized') THEN COALESCE(paid_at, ?) ELSE paid_at END",
+  ];
+  const setParams: SqlParam[] = [paymentStatus, statusDetail, at, paymentStatus, at];
   if (attachPaymentId) {
     sets.push("payment_id=CASE WHEN payment_id IS NULL OR payment_id='' THEN ? ELSE payment_id END");
     setParams.push(attachPaymentId);
@@ -218,9 +288,13 @@ export async function updateOrderPayment(
 }
 
 export async function updateShippingStatus(id: string, shippingStatus: string): Promise<boolean> {
+  const at = now();
   const { changes } = await db.run(
-    "UPDATE orders SET shipping_status=?,updated_at=? WHERE id=?",
-    [shippingStatus, now(), id],
+    `UPDATE orders SET shipping_status=?,updated_at=?,
+       shipped_at=CASE WHEN ?='shipped' THEN COALESCE(shipped_at,?) ELSE shipped_at END,
+       delivered_at=CASE WHEN ?='delivered' THEN COALESCE(delivered_at,?) ELSE delivered_at END
+     WHERE id=?`,
+    [shippingStatus, at, shippingStatus, at, shippingStatus, at, id],
   );
   return changes > 0;
 }
@@ -454,7 +528,7 @@ export async function getOrderStats(): Promise<OrderStats> {
     ),
     db.first<{ count: number; total_cents: number }>(
       `SELECT COUNT(*) AS count, COALESCE(SUM(total_cents),0) AS total_cents FROM orders
-       WHERE payment_status IN ('approved','authorized') AND created_at>=?`,
+       WHERE payment_status IN ('approved','authorized') AND COALESCE(paid_at, created_at)>=?`,
       [monthStart.toISOString()],
     ),
   ]);
@@ -670,19 +744,35 @@ export interface AdminShipment {
   updatedAt: string;
 }
 
-export async function findShipmentRecord(reference: string): Promise<AdminShipment | undefined> {
-  const row = await db.first<{
-    reference: string;
-    environment: string;
-    status: string;
-    tracking: string | null;
-    price_cents: number | null;
-    updated_at: string;
-  }>(
-    `SELECT reference,environment,status,tracking,price_cents,updated_at
-     FROM shipments WHERE reference=? ORDER BY updated_at DESC LIMIT 1`,
-    [reference],
-  );
+export async function findShipmentRecord(
+  reference: string,
+  environment = "",
+): Promise<AdminShipment | undefined> {
+  const row = environment
+    ? await db.first<{
+        reference: string;
+        environment: string;
+        status: string;
+        tracking: string | null;
+        price_cents: number | null;
+        updated_at: string;
+      }>(
+        `SELECT reference,environment,status,tracking,price_cents,updated_at
+         FROM shipments WHERE reference=? AND environment=?`,
+        [reference, environment],
+      )
+    : await db.first<{
+        reference: string;
+        environment: string;
+        status: string;
+        tracking: string | null;
+        price_cents: number | null;
+        updated_at: string;
+      }>(
+        `SELECT reference,environment,status,tracking,price_cents,updated_at
+         FROM shipments WHERE reference=? ORDER BY updated_at DESC LIMIT 1`,
+        [reference],
+      );
   if (!row) return undefined;
   return {
     reference: row.reference,

@@ -66,7 +66,10 @@ interface LoginTokenRow {
 interface SessionCustomerRow extends CustomerRow {
   session_id: string;
   session_expires_at: string;
+  session_last_seen_at: string;
 }
+
+const LAST_SEEN_UPDATE_MS = 60 * 60_000;
 
 const CUSTOMER_COLUMNS = "id,email,name,whatsapp,address_json,created_at,updated_at";
 
@@ -104,6 +107,19 @@ function parseAddress(value: string): AccountAddress {
   } catch {
     return cleanAddress({});
   }
+}
+
+/** Nome e WhatsApp ficam nas colunas de customers, não duplicados no JSON. */
+function serializeAddress(address: AccountAddress): string {
+  return JSON.stringify({
+    cep: address.cep,
+    street: address.street,
+    number: address.number,
+    complement: address.complement,
+    district: address.district,
+    city: address.city,
+    uf: address.uf,
+  });
 }
 
 function mapCustomer(row: CustomerRow): Customer {
@@ -202,12 +218,11 @@ async function findOrCreateCustomerForLogin(email: string, whatsapp: string) {
   let row = await findCustomerRowByEmail(email);
   if (!row) {
     const at = nowIso();
-    const address = cleanAddress({ whatsapp });
     try {
       await db.run(
         `INSERT INTO customers (id,email,name,whatsapp,address_json,created_at,updated_at)
          VALUES (?,?,?,?,?,?,?)`,
-        [randomUUID(), email, "", whatsapp, JSON.stringify(address), at, at],
+        [randomUUID(), email, "", whatsapp, serializeAddress(cleanAddress({})), at, at],
       );
     } catch {
       /* corrida com outro login do mesmo e-mail: relê abaixo */
@@ -216,11 +231,10 @@ async function findOrCreateCustomerForLogin(email: string, whatsapp: string) {
   }
   if (!row) throw new Error("cliente não gravado");
   if (whatsapp && !row.whatsapp) {
-    const address = { ...parseAddress(row.address_json), whatsapp };
     const at = nowIso();
     await db.run(
-      "UPDATE customers SET whatsapp=?,address_json=?,updated_at=? WHERE id=?",
-      [whatsapp, JSON.stringify(address), at, row.id],
+      "UPDATE customers SET whatsapp=?,updated_at=? WHERE id=?",
+      [whatsapp, at, row.id],
     );
     row = (await findCustomerRowById(row.id)) ?? row;
   }
@@ -255,19 +269,38 @@ export async function consumeLoginToken(token: string): Promise<
   if (!token || token.length > 200) return null;
   const hash = hashToken(token);
   const at = nowIso();
-  const { changes } = await db.run(
-    `UPDATE customer_login_tokens SET used_at=?
-     WHERE token_hash=? AND used_at IS NULL AND expires_at > ?`,
-    [at, hash, at],
-  );
-  if (changes <= 0) return null;
   const row = await db.first<LoginTokenRow>(
-    "SELECT id,email,whatsapp,lang,expires_at,created_at FROM customer_login_tokens WHERE token_hash=?",
-    [hash],
+    `SELECT id,email,whatsapp,lang,expires_at,created_at FROM customer_login_tokens
+     WHERE token_hash=? AND used_at IS NULL AND expires_at > ?`,
+    [hash, at],
   );
   if (!row) return null;
+  // Cliente e sessão são preparados antes do UPDATE condicional: se o token
+  // tiver sido consumido em paralelo, a sessão recém-criada é removida.
   const customer = await findOrCreateCustomerForLogin(row.email, row.whatsapp);
   const session = await createCustomerSession(customer.id);
+  const cleanup = () =>
+    db.run("DELETE FROM customer_sessions WHERE token_hash=?", [hashToken(session.token)]).catch(
+      () => {
+        /* a sessão sem uso expira sozinha */
+      },
+    );
+  let changes = 0;
+  try {
+    const result = await db.run(
+      `UPDATE customer_login_tokens SET used_at=?
+       WHERE token_hash=? AND used_at IS NULL AND expires_at > ?`,
+      [at, hash, at],
+    );
+    changes = result.changes;
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+  if (changes <= 0) {
+    await cleanup();
+    return null;
+  }
   return {
     sessionToken: session.token,
     expiresAt: session.expiresAt,
@@ -281,6 +314,7 @@ export async function findCustomerSession(token: string): Promise<CustomerSessio
   const at = nowIso();
   const row = await db.first<SessionCustomerRow>(
     `SELECT s.id AS session_id, s.expires_at AS session_expires_at,
+            s.last_seen_at AS session_last_seen_at,
             c.id,c.email,c.name,c.whatsapp,c.address_json,c.created_at,c.updated_at
      FROM customer_sessions s
      JOIN customers c ON c.id = s.customer_id
@@ -288,10 +322,13 @@ export async function findCustomerSession(token: string): Promise<CustomerSessio
     [hashToken(token), at],
   );
   if (!row) return null;
-  try {
-    await db.run("UPDATE customer_sessions SET last_seen_at=? WHERE id=?", [at, row.session_id]);
-  } catch {
-    /* best-effort: não impede a sessão */
+  const lastSeen = Date.parse(row.session_last_seen_at || "");
+  if (!Number.isFinite(lastSeen) || Date.now() - lastSeen >= LAST_SEEN_UPDATE_MS) {
+    try {
+      await db.run("UPDATE customer_sessions SET last_seen_at=? WHERE id=?", [at, row.session_id]);
+    } catch {
+      /* best-effort: não impede a sessão */
+    }
   }
   return { sessionId: row.session_id, customer: mapCustomer(row) };
 }
@@ -390,7 +427,7 @@ export async function updateCustomerProfile(
   const at = nowIso();
   await db.run(
     "UPDATE customers SET name=?,whatsapp=?,address_json=?,updated_at=? WHERE id=?",
-    [merged.name, merged.whatsapp, JSON.stringify(merged), at, customerId],
+    [merged.name, merged.whatsapp, serializeAddress(merged), at, customerId],
   );
   return {
     ...existing,
