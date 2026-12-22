@@ -121,6 +121,28 @@ admin abrem; o pagamento responde que a credencial falta. O cupom `HARU10`
 O preço cobrado é o do catálogo no servidor (`p1` 4800, `p2` 8600, `p4` 16800
 centavos). O valor que o navegador manda é ignorado.
 
+## Nota fiscal (NFelo)
+
+NF-e modelo 55 pelo [NFelo](https://nfelo.com.br/docs). A nota é emitida no
+admin, na página do pedido (bloco "Nota fiscal"): emitir, sincronizar e cancelar.
+
+| Variável | Uso |
+| --- | --- |
+| `NFELO_API_KEY` | `sk_test_…` emite em homologação (sem valor fiscal); `sk_live_…` em produção. |
+| `NFELO_WEBHOOK_SECRET` | Segredo do webhook, em Integrações → Webhook no NFelo. |
+| `NFELO_PRODUCT_CODES` | Opcional. JSON `{"escova":"COD"}` com o código do produto no NFelo; sem ele, vai o id do catálogo. |
+
+Webhook: `https://harunaturais.com.br/api/nfelo/webhook` (eventos
+`invoice.authorized`, `invoice.rejected`, `invoice.cancelled`).
+
+- NCM, CFOP e tributos vêm do cadastro do produto no NFelo, não do código.
+- O CPF/CNPJ vem do pagamento no Mercado Pago ou é digitado no admin.
+- Em produção, só sai nota de pedido em produção com pagamento aprovado.
+- O cupom entra rateado no preço unitário. A API do NFelo não tem campo de
+  frete: a nota sai só com os produtos.
+- Nota rejeitada é reprocessada com a mesma série e número. DANFE e XML ficam
+  no painel do NFelo; a API não os entrega.
+
 ## E-mail (Resend)
 
 Pedidos disparam e-mails por templates publicados no Resend: `pedido-recebido`
