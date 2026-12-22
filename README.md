@@ -1,10 +1,11 @@
-# HARU — V6.8
+# HARU — V7.0
 
 Higiene feita de matéria.
 
-Aplicativo **Next.js** (App Router, **Lenis** e **GSAP**) com o visual e o
-comportamento da V6.2. Tailwind e daisyUI entram só como base de estilo. À
-venda: escova de bambu (R$ 48), Par (R$ 86) e Casa (R$ 168). O suporte de
+Aplicativo **Next.js** (App Router, **Lenis** e **GSAP**). A loja pública é a
+V7.0 de 21 de dezembro de 2026: floresta sem menu por cima, loja condensada,
+títulos no eixo do nome HARU, Par e Casa. Tailwind e daisyUI ficam no painel.
+À venda: escova de bambu (R$ 48), Par (R$ 86) e Casa (R$ 168). O suporte de
 pedra saiu de venda; `/products/suporte` volta para a coleção.
 
 O site não é um export estático: o painel, os pedidos, o frete e o Mercado Pago

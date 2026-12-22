@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "./v6/fonts.css" layer(components);
+@import "./v6/styles.css" layer(components);
+@import "./v6/pages.css" layer(components);
+@import "./v6/web.css" layer(components);
+@import "./v6/bridge.css" layer(components);
 
 @theme {
   --color-ivory: var(--h-ivory);
@@ -57,35 +62,6 @@ body {
   overflow-x: clip;
   transition: background-color var(--theme-time) var(--theme-ease),
     color var(--theme-time) var(--theme-ease);
-}
-
-/* ——— Reveal Animations ——— */
-.reveal {
-  opacity: 1;
-}
-
-html.js-motion .reveal {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
-}
-
-html.js-motion .reveal.is-visible {
-  opacity: 1;
-  transform: none;
-  will-change: auto;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal,
-  html.js-motion .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
 }
 
 .theme-toggle__sun {
@@ -173,26 +149,4 @@ html.lenis body {
     transform: none !important;
   }
 }
-/* ——— Pin do hero via CSS sticky (sem pin-spacer do ScrollTrigger) ——— */
-/* Altura do track = 100vh do hero + distância do pin (0.85 tela mobile,
-   1.2 tela desktop), substituindo o espaço que o pin-spacer criava. */
-.hero-track {
-  height: 185vh;
-}
 
-@media (min-width: 768px) {
-  .hero-track {
-    height: 220vh;
-  }
-}
-
-/* Touch (pointer: coarse) e prefers-reduced-motion: o hero volta a rolar
-   normalmente (mesmo comportamento de quando o JS pula o efeito). */
-@media (prefers-reduced-motion: reduce), (pointer: coarse) {
-  .hero-track {
-    height: 100vh !important;
-  }
-  .hero-pin {
-    position: static !important;
-  }
-}

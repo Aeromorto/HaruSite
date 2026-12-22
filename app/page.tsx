@@ -10,7 +10,6 @@ export default function Home() {
       <Hero />
       <Header />
       <main id="conteudo" tabIndex={-1}>
-        <div id="main" />
         <ProductsGallery />
         <HomeContent />
       </main>

@@ -6,44 +6,47 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { PRODUCTS, type ProductShape } from "@/app/_data/products";
-import type { AccountCartLine, AccountProfile } from "@/app/_lib/accountTypes";
 import { track } from "@/app/_lib/trackClient";
 
-export type CartLine = AccountCartLine;
+export interface CartLine {
+  slug: string;
+  id: ProductShape["id"];
+  price: number;
+  image: string;
+  qty: number;
+}
 
 interface CartContextValue {
   items: CartLine[];
   count: number;
   total: number;
-  isOpen: boolean;
-  setIsOpen: (open: boolean) => void;
-  view: "cart" | "check";
-  setView: (view: "cart" | "check") => void;
   add: (product: ProductShape) => void;
   remove: (slug: string) => void;
   increase: (slug: string) => void;
   decrease: (slug: string) => void;
-  openCart: () => void;
-  openCheckout: (product?: ProductShape) => void;
   clear: () => void;
-  account: AccountProfile | null;
-  accountReady: boolean;
-  refreshAccount: () => Promise<AccountProfile | null>;
 }
 
-const KEY_CART = "haru-cart";
+const KEY = "haru-cart";
 
-const CartContext = createContext<CartContextValue | null>(null);
+const CartContext = createContext<CartContextValue>({
+  items: [],
+  count: 0,
+  total: 0,
+  add: () => {},
+  remove: () => {},
+  increase: () => {},
+  decrease: () => {},
+  clear: () => {},
+});
 
-function loadCart(): CartLine[] {
-  if (typeof window === "undefined") return [];
+function load(): CartLine[] {
   try {
-    const raw = window.localStorage.getItem(KEY_CART);
+    const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -51,7 +54,7 @@ function loadCart(): CartLine[] {
     for (const line of parsed as CartLine[]) {
       if (!line || typeof line.slug !== "string") continue;
       const product = PRODUCTS.find((item) => item.slug === line.slug);
-      if (!product?.available) continue;
+      if (!product) continue;
       const qty = Math.floor(Number(line.qty) || 0);
       if (qty < 1) continue;
       rows.push({
@@ -64,147 +67,25 @@ function loadCart(): CartLine[] {
     }
     return rows;
   } catch {
-    /* storage bloqueado */
+    /* storage bloqueado ou conteúdo inválido */
   }
   return [];
 }
 
-interface AccountPayload {
-  ok?: boolean;
-  profile?: AccountProfile;
-  cart?: CartLine[];
-}
-
-async function fetchAccount(): Promise<{
-  status: number;
-  profile: AccountProfile | null;
-  cart: CartLine[];
-}> {
-  try {
-    const response = await fetch("/api/account", {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    if (!response.ok) return { status: response.status, profile: null, cart: [] };
-    const data = (await response.json()) as AccountPayload;
-    if (!data?.ok || !data.profile) {
-      return { status: response.status, profile: null, cart: [] };
-    }
-    return {
-      status: response.status,
-      profile: data.profile,
-      cart: Array.isArray(data.cart) ? data.cart : [],
-    };
-  } catch {
-    return { status: 0, profile: null, cart: [] };
-  }
-}
-
-async function pushCart(items: CartLine[]) {
-  try {
-    await fetch("/api/account/cart", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: items.map((line) => ({ slug: line.slug, qty: line.qty })) }),
-    });
-  } catch {
-    /* carrinho salvo é best-effort; o local continua valendo */
-  }
-}
-
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
-  const itemsRef = useRef<CartLine[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [view, setView] = useState<"cart" | "check">("cart");
   const [ready, setReady] = useState(false);
-  const [account, setAccount] = useState<AccountProfile | null>(null);
-  const [accountReady, setAccountReady] = useState(false);
-  const lastSavedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("cart-open", isOpen);
-    return () => root.classList.remove("cart-open");
-  }, [isOpen]);
-
-  const applyAccount = useCallback(
-    (payload: { profile: AccountProfile | null; cart: CartLine[] }, options: { syncCart?: boolean } = {}) => {
-      if (!payload.profile) return null;
-      const local = itemsRef.current;
-      let nextItems = local;
-      let serverKey = "";
-      if (options.syncCart !== false) {
-        serverKey = JSON.stringify(payload.cart);
-        // Local prevalece quando tem itens; se vazio, carrega o carrinho salvo.
-        if (local.length === 0) {
-          nextItems = payload.cart;
-          lastSavedRef.current = serverKey;
-          if (JSON.stringify(local) !== serverKey) {
-            itemsRef.current = nextItems;
-            setItems(nextItems);
-          }
-        } else {
-          // Guarda o que está no servidor para o efeito de salvar detectar a diferença.
-          lastSavedRef.current = serverKey;
-        }
-      }
-      setAccount(payload.profile);
-      setAccountReady(true);
-      return payload.profile;
-    },
-    [],
-  );
-
-  useEffect(() => {
-    const local = loadCart();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setItems(local);
-    itemsRef.current = local;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega a cesta salva depois da hidratação
+    setItems(load());
     setReady(true);
-
-    let cancelled = false;
-    (async () => {
-      const remote = await fetchAccount();
-      if (cancelled) return;
-      setAccountReady(true);
-      if (!remote.profile) return;
-      applyAccount(remote);
-      const url = new URL(window.location.href);
-      if (url.searchParams.get("acesso") === "1") {
-        url.searchParams.delete("acesso");
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-        const current = itemsRef.current;
-        setView(current.length > 0 ? "check" : "cart");
-        setIsOpen(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [applyAccount]);
-
-  // Sincroniza abas
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === KEY_CART) {
-        const next = loadCart();
-        itemsRef.current = next;
-        setItems(next);
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
     try {
-      window.localStorage.setItem(KEY_CART, JSON.stringify(items));
+      window.localStorage.setItem(KEY, JSON.stringify(items));
     } catch {
       /* ignore */
     }
@@ -214,29 +95,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, [items, ready]);
 
-  useEffect(() => {
-    if (!ready || !accountReady || !account) return;
-    const serialized = JSON.stringify(items);
-    if (lastSavedRef.current === serialized) return;
-    const timer = window.setTimeout(() => {
-      lastSavedRef.current = serialized;
-      void pushCart(items);
-    }, 450);
-    return () => window.clearTimeout(timer);
-  }, [items, account, accountReady, ready]);
-
-  const refreshAccount = useCallback(async () => {
-    const remote = await fetchAccount();
-    if (remote.status === 401) {
-      setAccount(null);
-      return null;
-    }
-    if (!remote.profile) return null;
-    return applyAccount(remote);
-  }, [applyAccount]);
-
   const add = useCallback((product: ProductShape) => {
-    if (!product.available) return;
     setItems((prev) => {
       const line = prev.find((l) => l.slug === product.slug);
       if (line) {
@@ -283,20 +142,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const openCart = useCallback(() => {
-    setView("cart");
-    setIsOpen(true);
-  }, []);
-
-  const openCheckout = useCallback(
-    (product?: ProductShape) => {
-      if (product) add(product);
-      setView("check");
-      setIsOpen(true);
-    },
-    [add],
-  );
-
   const { count, total } = useMemo(
     () => ({
       count: items.reduce((sum, l) => sum + l.qty, 0),
@@ -306,49 +151,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({
-      items,
-      count,
-      total,
-      isOpen,
-      setIsOpen,
-      view,
-      setView,
-      add,
-      remove,
-      increase,
-      decrease,
-      openCart,
-      openCheckout,
-      clear,
-      account,
-      accountReady,
-      refreshAccount,
-    }),
-    [
-      items,
-      count,
-      total,
-      isOpen,
-      view,
-      add,
-      remove,
-      increase,
-      decrease,
-      openCart,
-      openCheckout,
-      clear,
-      account,
-      accountReady,
-      refreshAccount,
-    ],
+    () => ({ items, count, total, add, remove, increase, decrease, clear }),
+    [items, count, total, add, remove, increase, decrease, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
 
 export function useCart() {
-  const ctx = useContext(CartContext);
-  if (!ctx) throw new Error("useCart must be used within CartProvider");
-  return ctx;
+  return useContext(CartContext);
 }

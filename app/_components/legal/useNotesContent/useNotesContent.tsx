@@ -1,50 +1,29 @@
 "use client";
 
-import LegalTitle from "../legalTitle/legalTitle";
 import { useI18n } from "@/app/_lib/i18n";
 
-const QUESTIONS = ["use.q1", "use.q2", "use.q3", "use.q4", "use.q5", "use.q6"];
-const ANSWERS = [
-  "use.a1p1",
-  "use.a2p1",
-  "use.a3p1",
-  "use.a4p1",
-  "use.a5p1",
-  "use.a6p1",
-];
+const NOTES = ["1", "2", "3", "4", "5", "6"] as const;
 
 export default function UseNotesContent() {
   const { t } = useI18n();
 
   return (
-    <main id="conteudo" className="w-full max-w-7xl mx-auto px-6 md:px-12 py-16">
-      <section className="flex flex-col gap-8 text-text max-w-[44rem]">
-        <div className="reveal">
-          <LegalTitle subtitle={t("use.kicker")} title={t("use.h1")} />
-        </div>
-        <p className="reveal font-light text-base md:text-lg text-text/90 leading-relaxed">
-          {t("use.lead")}
-        </p>
-
-        <div className="flex flex-col gap-4 mt-4">
-          {QUESTIONS.map((question, index) => (
-            <details
-              key={question}
-              className="reveal border border-black/10 rounded-lg p-5 bg-white/40 group open:bg-white/80 transition-colors"
-            >
-              <summary className="font-[Cormorant_Garamond_Variable] text-2xl font-medium cursor-pointer list-none flex items-center justify-between text-olive-deep">
-                <span>{t(question)}</span>
-                <span className="text-xl text-muted font-mono transition-transform group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <div className="pt-4 text-sm md:text-base font-light text-text/90 leading-relaxed border-t border-black/5 mt-3">
-                <p>{t(ANSWERS[index])}</p>
-              </div>
-            </details>
-          ))}
-        </div>
-      </section>
+    <main id="conteudo" className="use-notes" tabIndex={-1}>
+      <header className="page-head">
+        <p className="kicker reveal">{t("use.kicker")}</p>
+        <h1 className="page-head__title reveal">{t("use.h1")}</h1>
+        <p className="page-head__lead reveal">{t("use.lead")}</p>
+      </header>
+      <div className="notes">
+        {NOTES.map((n) => (
+          <details className="note reveal" key={n}>
+            <summary>{t(`use.q${n}`)}</summary>
+            <div className="note__body">
+              <p>{t(`use.a${n}p1`)}</p>
+            </div>
+          </details>
+        ))}
+      </div>
     </main>
   );
 }

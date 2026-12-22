@@ -4,7 +4,7 @@ import LegalContent from "@/app/_components/legal/legalContent/legalContent";
 export const metadata: Metadata = {
   title: "HARU — Termos de uso",
   description:
-    "Termos de uso da HARU: pedidos, pagamento, frete, entrega, trocas, uso dos produtos e privacidade.",
+    "Termos de uso do site da HARU: a coleção, os pedidos, o frete estimado e o contato.",
 };
 
 export default function TermsOfUse() {

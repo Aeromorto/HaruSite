@@ -4,7 +4,10 @@ import "./globals.css";
 import SmoothScroll from "./_components/smoothScroll/smoothScroll";
 import { I18nProvider } from "./_lib/i18n";
 import { CartProvider } from "./_components/cart/cartContext";
-import RevealObserver from "./_components/motion/revealObserver";
+import CartShell from "./_components/cart/cartShell";
+import Reveals from "./_components/motion/reveals";
+import NavReveal from "./_components/motion/navReveal";
+import SkipLink from "./_components/skipLink/skipLink";
 import VisitBeacon from "./_components/analytics/visitBeacon";
 import { asset } from "./_lib/assets";
 
@@ -43,8 +46,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <I18nProvider>
           <CartProvider>
             <VisitBeacon />
-            <RevealObserver />
-            <SmoothScroll>{children}</SmoothScroll>
+            <SkipLink />
+            <Reveals />
+            <NavReveal />
+            <SmoothScroll>
+              <CartShell>{children}</CartShell>
+            </SmoothScroll>
           </CartProvider>
         </I18nProvider>
       </body>

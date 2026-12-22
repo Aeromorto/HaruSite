@@ -1,6 +1,6 @@
 "use client";
 
-import type Lenis from "lenis";
+import Lenis from "lenis";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
@@ -62,65 +62,44 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   useEffect(() => {
     const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     if (!fine) return;
+    const lenis = new Lenis({
+      autoRaf: true,
+      duration: 1.15,
+      smoothWheel: true,
+      anchors: false,
+    });
+    lenisRef.current = lenis;
+    // O navegador devolveria a rolagem da página anterior e a foto abriria cortada.
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    // Expõe a instância para integração com GSAP/ScrollTrigger (como no site antigo).
+    (window as unknown as { haruLenis?: Lenis }).haruLenis = lenis;
+    window.dispatchEvent(new CustomEvent("haru:lenis-ready", { detail: lenis }));
 
-    let disposed = false;
-    let lenis: Lenis | null = null;
-    let onClick: ((event: MouseEvent) => void) | null = null;
-    let previousRestoration: ScrollRestoration | null = null;
-
-    const cleanup = () => {
-      if (onClick) document.removeEventListener("click", onClick);
-      if (previousRestoration !== null) {
-        history.scrollRestoration = previousRestoration;
+    const onClick = (event: MouseEvent) => {
+      const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
+        "a[href]",
+      );
+      if (!anchor || !anchor.hash || anchor.origin !== window.location.origin) {
+        return;
       }
-      if (lenis) {
-        delete (window as unknown as { haruLenis?: Lenis }).haruLenis;
-        lenis.destroy();
+      // Âncora na própria página: rola suave sem o salto nativo do navegador.
+      if (anchor.pathname === window.location.pathname) {
+        event.preventDefault();
+        scrollToHash(lenis, anchor.hash);
+        window.history.replaceState(null, "", anchor.hash);
       }
-      lenisRef.current = null;
+      // Âncora de outra rota (ex.: /#loja saindo de /products): o Link do
+      // Next navega e o efeito abaixo rola até o elemento na nova página.
     };
 
-    // O Lenis só é útil em ponteiro fino; o import dinâmico evita baixar e
-    // executar a biblioteca no caminho crítico do mobile.
-    void import("lenis").then(({ default: LenisClass }) => {
-      if (disposed) return;
-      lenis = new LenisClass({
-        autoRaf: true,
-        duration: 1.15,
-        smoothWheel: true,
-        anchors: false,
-      });
-      lenisRef.current = lenis;
-      // O navegador devolveria a rolagem da página anterior e a foto abriria cortada.
-      previousRestoration = history.scrollRestoration;
-      history.scrollRestoration = "manual";
-      // Expõe a instância para integração com GSAP/ScrollTrigger (como no site antigo).
-      (window as unknown as { haruLenis?: Lenis }).haruLenis = lenis;
-      window.dispatchEvent(new CustomEvent("haru:lenis-ready", { detail: lenis }));
-
-      onClick = (event: MouseEvent) => {
-        const anchor = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
-          "a[href]",
-        );
-        if (!anchor || !anchor.hash || anchor.origin !== window.location.origin) {
-          return;
-        }
-        // Âncora na própria página: rola suave sem o salto nativo do navegador.
-        if (anchor.pathname === window.location.pathname) {
-          event.preventDefault();
-          scrollToHash(lenis, anchor.hash);
-          window.history.replaceState(null, "", anchor.hash);
-        }
-        // Âncora de outra rota (ex.: /#loja saindo de /products): o Link do
-        // Next navega e o efeito abaixo rola até o elemento na nova página.
-      };
-
-      document.addEventListener("click", onClick);
-    });
-
+    document.addEventListener("click", onClick);
     return () => {
-      disposed = true;
-      cleanup();
+      document.removeEventListener("click", onClick);
+      history.scrollRestoration = previousRestoration;
+      delete (window as unknown as { haruLenis?: Lenis }).haruLenis;
+      lenis.destroy();
+      lenisRef.current = null;
     };
   }, []);
 

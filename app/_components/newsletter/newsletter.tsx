@@ -3,48 +3,46 @@
 import { useState, type FormEvent } from "react";
 import { useI18n } from "@/app/_lib/i18n";
 
+const KEY = "haru-letter";
 const emailOk = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-/** Seção "Cartas": inscrição real com dupla confirmação por e-mail. */
+function readList(): string[] {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Seção "Cartas" da V6.0: a lista fica só neste aparelho, sem servidor. */
 export default function Newsletter() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [pending, setPending] = useState(false);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     const value = email.trim().toLowerCase();
     if (!emailOk(value)) {
       setNote(t("letter.err"));
       return;
     }
-    setPending(true);
-    setNote(null);
-    try {
-      const response = await fetch("/api/newsletter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: value, lang }),
-      });
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        already?: boolean;
-      } | null;
-      if (response.ok && result?.ok) {
-        setDone(true);
-        setNote(t(result.already ? "letter.dup" : "letter.ok"));
-      } else if (response.status === 400) {
-        setNote(t("letter.err"));
-      } else {
-        setNote(t("letter.fail"));
-      }
-    } catch {
-      setNote(t("letter.fail"));
-    } finally {
-      setPending(false);
+    const list = readList();
+    if (list.includes(value)) {
+      setNote(t("letter.dup"));
+      return;
     }
+    list.push(value);
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(list));
+    } catch {
+      /* ignore */
+    }
+    setDone(true);
+    setNote(t("letter.ok"));
   }
 
   return (
@@ -76,12 +74,12 @@ export default function Newsletter() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder={t("letter.placeholder")}
-          disabled={done || pending}
+          disabled={done}
           className="input input-bordered flex-1 bg-transparent"
         />
         <button
           type="submit"
-          disabled={done || pending}
+          disabled={done}
           className="btn bg-olive-deep font-light tracking-widest text-white uppercase text-sm"
         >
           {t("letter.submit")}

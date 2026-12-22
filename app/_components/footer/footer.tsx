@@ -1,70 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import HeaderNavButtons from "../header/headerNavButtons";
-import LanguageToggle from "../languageToggle/languageToggle";
+import { usePathname } from "next/navigation";
+import type { MouseEvent } from "react";
+import type Lenis from "lenis";
 import { asset } from "@/app/_lib/assets";
 import { useI18n } from "@/app/_lib/i18n";
-import ResponsiveImage, { IMAGE_WIDTHS } from "../media/responsiveImage";
+
+const LINKS = [
+  ["/#loja", "nav.shop"],
+  ["/#marca", "nav.brand"],
+  ["/microplastic", "nav.matter"],
+  ["/use-notes", "nav.use"],
+  ["/#contato", "nav.contact"],
+] as const;
 
 export default function Footer() {
-  const { t } = useI18n();
+  const { t, lang, toggleLang } = useI18n();
+  const pathname = usePathname();
+
+  function goToForest(event: MouseEvent<HTMLAnchorElement>) {
+    if (pathname !== "/") return;
+    event.preventDefault();
+    const lenis = (window as unknown as { haruLenis?: Lenis }).haruLenis;
+    if (lenis) lenis.scrollTo(0);
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+    window.history.replaceState(null, "", "/");
+  }
 
   return (
-    <footer className="border-t border-black/5 py-12 px-6 md:px-12 max-w-7xl mx-auto flex flex-col gap-10 text-muted">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center text-center md:text-left">
-        {/* Brand */}
-        <div className="flex gap-3 justify-center md:justify-start items-center">
-          <ResponsiveImage
-            src={asset("/logos/logo-olive.png")}
-            alt=""
-            widths={IMAGE_WIDTHS.logoOlive}
-            sizes="32px"
-            width={544}
-            height={642}
-            className="w-8 h-auto"
-          />
-          <Link
-            href="/#top"
-            className="font-[Cormorant_Garamond_Variable] font-bold text-xl tracking-[0.2em] text-olive-deep hover:opacity-80 transition-opacity"
-          >
-            HARU
+    <footer className="footer">
+      <Link className="footer__brand" href="/" onClick={goToForest}>
+        <span className="footer__mark" aria-hidden="true">
+          <img src={asset("/logos/logo-olive.png")} alt="" width={52} height={62} />
+        </span>
+        HARU
+      </Link>
+      <nav aria-label={t("footer.nav")}>
+        {LINKS.map(([href, key]) => (
+          <Link key={key} href={href}>
+            {t(key)}
           </Link>
-        </div>
-
-        {/* Links de navegação */}
-        <nav aria-label={t("footer.nav")}>
-          <ul className="text-xs uppercase tracking-widest gap-6 justify-center flex flex-wrap text-muted font-light">
-            <HeaderNavButtons />
-          </ul>
-        </nav>
-
-        {/* Idioma e Assinatura */}
-        <div className="flex items-center justify-center md:justify-end gap-4">
-          <LanguageToggle showLabel={true} />
-          <span className="hidden sm:inline w-px h-4 bg-black/15" />
-          <p className="text-xs font-light text-text/80">{t("footer.copy")}</p>
-        </div>
+        ))}
+      </nav>
+      <div className="footer__end">
+        <button
+          className="lang-toggle"
+          type="button"
+          aria-label={lang === "en" ? t("lang.toPt") : t("lang.toEn")}
+          onClick={toggleLang}
+        >
+          <svg className="lang-toggle__mark" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="25.4" y="15.2" width="28.6" height="35.2" rx="5.2" fill="var(--white)" />
+            <text
+              x="37.4"
+              y="45.6"
+              fill="var(--olive-deep)"
+              fontFamily="Noto Sans JP, Yu Gothic, Hiragino Sans, sans-serif"
+              fontSize="18.5"
+              fontWeight="500"
+            >
+              ほ
+            </text>
+            <path
+              fill="var(--olive)"
+              d="M16.5 8.9h20.4c3.5 0 6.3 2.8 6.3 6.3L28.1 52.2H16.5c-3.5 0-6.3-2.8-6.3-6.3V15.2c0-3.5 2.8-6.3 6.3-6.3z"
+            />
+            <path fill="var(--forest)" d="M32.1 43.2 28.1 52.2 38.6 56.4 41.4 47.1z" />
+            <path fill="var(--ivory)" d="M16.9 21.5h4.1v7.5h7.3v-7.5h4.1V41.2h-4.1v-8.1h-7.3v8.1h-4.1z" />
+          </svg>
+        </button>
+        <span className="footer__rule" aria-hidden="true" />
+        <p>{t("footer.copy")}</p>
       </div>
-
-      {/* Linha Legal */}
-      <div className="border-t border-black/5 pt-6 text-center text-xs font-light text-muted flex flex-wrap gap-2 sm:gap-4 justify-center items-center">
+      <p className="legal">
         <span>{t("legal.copy")}</span>
-        <span aria-hidden="true">·</span>
-        <Link
-          href="/privacy"
-          className="hover:text-olive-deep underline-offset-4 hover:underline"
-        >
-          {t("legal.privacy")}
-        </Link>
-        <span aria-hidden="true">·</span>
-        <Link
-          href="/terms"
-          className="hover:text-olive-deep underline-offset-4 hover:underline"
-        >
-          {t("legal.terms")}
-        </Link>
-      </div>
+        <span className="legal__sep" aria-hidden="true">
+          ·
+        </span>
+        <Link href="/privacy">{t("legal.privacy")}</Link>
+        <span className="legal__sep" aria-hidden="true">
+          ·
+        </span>
+        <Link href="/terms">{t("legal.terms")}</Link>
+      </p>
     </footer>
   );
 }
