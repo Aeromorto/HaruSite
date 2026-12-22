@@ -29,7 +29,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="footer">
+    <footer className="site-footer">
       <Link className="footer__brand" href="/" onClick={goToForest}>
         <span className="footer__mark" aria-hidden="true">
           <img src={asset("/logos/logo-olive.png")} alt="" width={52} height={62} />

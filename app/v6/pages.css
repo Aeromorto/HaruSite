@@ -523,7 +523,7 @@ body.is-essay .nav {
   background: color-mix(in srgb, var(--ivory) 66%, transparent);
 }
 
-body.is-essay .footer {
+body.is-essay .site-footer {
   background: transparent;
 }
 
@@ -543,7 +543,7 @@ body.is-essay .essay-block__body p,
 body.is-essay .essay-notes p,
 body.is-essay .kicker,
 body.is-essay .nav__links,
-body.is-essay .footer,
+body.is-essay .site-footer,
 body.is-essay .matter__cta {
   font-family: Newsreader, Georgia, serif;
 }
