@@ -497,6 +497,8 @@
 body.is-essay {
   font-family: Newsreader, Georgia, "Times New Roman", serif;
   background-color: var(--ivory);
+  /* O papel fica acima da cor da página e atrás do texto. */
+  isolation: isolate;
 }
 
 body.is-essay::before {
