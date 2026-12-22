@@ -110,7 +110,8 @@ async function nfelo(method: string, path: string, body?: unknown, idempotencyKe
     Accept: "application/json",
   };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  // O NFelo exige a chave em todo POST (reprocessar e cancelar também), não só na emissão.
+  if (method === "POST") headers["Idempotency-Key"] = idempotencyKey || randomUUID();
   let response: Response;
   try {
     response = await fetch(`${BASE}${path}`, {
