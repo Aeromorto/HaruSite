@@ -34,7 +34,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p1",
     prefix: "p1",
     title: "Escova de bambu",
-    price: 48,
+    price: 42,
     available: true,
     weight: 1,
     gallery: [
@@ -49,7 +49,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p2",
     prefix: "p2",
     title: "Par",
-    price: 86,
+    price: 75,
     available: true,
     weight: 2,
     gallery: [asset("/background/product-kit.jpg")],
@@ -59,7 +59,7 @@ export const PRODUCTS: ProductShape[] = [
     id: "p4",
     prefix: "p4",
     title: "Casa",
-    price: 168,
+    price: 145,
     available: true,
     weight: 4,
     gallery: [
