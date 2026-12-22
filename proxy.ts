@@ -21,10 +21,10 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://sdk.mercadopago.com${
       isDev ? " 'unsafe-eval'" : ""
     }`,
-    "style-src 'self' 'unsafe-inline' https://*.mercadopago.com https://*.mercadolibre.com",
+    "style-src 'self' 'unsafe-inline' https://*.mlstatic.com https://*.mercadopago.com https://*.mercadolibre.com",
     "img-src 'self' data: blob: https:",
-    "font-src 'self' data:",
-    `connect-src 'self' https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com${
+    "font-src 'self' data: https://*.mlstatic.com",
+    `connect-src 'self' https://*.mlstatic.com https://api.mercadopago.com https://*.mercadopago.com https://*.mercadolibre.com${
       isDev ? " ws: wss:" : ""
     }`,
     "frame-src 'self' https://*.mercadopago.com https://*.mercadolibre.com https://*.mercadolivre.com.br",
