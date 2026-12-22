@@ -528,6 +528,16 @@ html.is-android .contact__cta {
   opacity: 0;
 }
 
+@media (max-width: 767px) {
+  .hero {
+    height: 100vh;
+    height: 100lvh;
+    min-height: 100vh;
+    min-height: 100lvh;
+    max-height: 100lvh;
+  }
+}
+
 .hero__veil {
   position: absolute;
   top: 0;

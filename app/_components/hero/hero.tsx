@@ -72,7 +72,7 @@ function Hero() {
     };
 
     mm.add("(min-width: 768px)", () => build(2.05, 1.16));
-    mm.add("(max-width: 767px)", () => build(1.45, 1.1));
+    mm.add("(max-width: 767px)", () => build(1, 1));
     const refresh = () => ScrollTrigger.refresh();
     const raf = requestAnimationFrame(refresh);
     window.addEventListener("load", refresh, { once: true });

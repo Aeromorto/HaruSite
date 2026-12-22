@@ -18,6 +18,7 @@
 @media (max-width: 767px) {
   .hero-track {
     height: 185vh;
+    height: 185lvh;
   }
 }
 
