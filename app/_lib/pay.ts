@@ -88,7 +88,8 @@ export function credentialState() {
   if (!publicKey || !token || publicKey.includes("COLE_AQUI") || token.includes("COLE_AQUI")) {
     return { ok: false, error: "missing_credentials", live: false, token: "", publicKey: "", publicBase: "" };
   }
-  if (publicKey.startsWith("TEST-")) {
+  // Credenciais de teste novas do Mercado Pago também começam com APP_USR-.
+  if (publicKey.startsWith("TEST-") || mode === "test") {
     return { ok: true, error: "", live: false, token, publicKey, publicBase: "" };
   }
   if (mode === "live") {
