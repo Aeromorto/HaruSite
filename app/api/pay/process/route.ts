@@ -140,12 +140,16 @@ export async function POST(request: Request) {
       live: state.live,
     });
   } catch (err) {
+    // Só o código e o detalhe público do erro: nada do cartão nem do comprador.
     if (err instanceof PayError) {
+      console.warn("pay/process recusado:", err.code, err.detail);
       return NextResponse.json(payErrorBody(err), { status: err.status });
     }
     if (err instanceof HttpError) {
+      console.warn("pay/process recusado:", err.status, err.code);
       return NextResponse.json(errorBody(err), { status: err.status });
     }
+    console.error("pay/process falhou:", err instanceof Error ? err.message : err);
     return NextResponse.json({ ok: false, error: "gateway" }, { status: 500 });
   }
 }
