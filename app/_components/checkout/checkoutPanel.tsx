@@ -146,25 +146,26 @@ export default function CheckoutPanel({
     setBusy(true);
     setNote("");
     try {
-      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-      const data = (await response.json()) as {
-        erro?: boolean;
-        logradouro?: string;
-        bairro?: string;
-        localidade?: string;
-        uf?: string;
-      };
-      if (data.erro) {
+      // Pelo servidor: o CSP do site não libera o ViaCEP no navegador.
+      const response = await fetch(`/api/postal/${cep}`, { headers: { Accept: "application/json" } });
+      if (response.status === 404) {
         fail(t("product.cepMiss"));
         return;
       }
+      if (!response.ok) throw new Error("cep");
+      const data = (await response.json()) as {
+        street?: string;
+        district?: string;
+        city?: string;
+        state?: string;
+      };
       setAddress((prev) => ({
         ...prev,
         cep,
-        street: data.logradouro || prev.street,
-        district: data.bairro || prev.district,
-        city: data.localidade || prev.city,
-        uf: data.uf || prev.uf,
+        street: data.street || prev.street,
+        district: data.district || prev.district,
+        city: data.city || prev.city,
+        uf: data.state || prev.uf,
       }));
     } catch {
       fail(t("product.cepNet"));

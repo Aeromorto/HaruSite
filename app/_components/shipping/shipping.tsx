@@ -43,16 +43,18 @@ export default function Shipping({ weight }: { weight: number }) {
 
   async function lookup(digits: string) {
     try {
-      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`, {
+      // O CEP é consultado pelo servidor: o CSP do site não libera o ViaCEP no navegador.
+      const response = await fetch(`/api/postal/${digits}`, {
+        headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(8000),
       });
+      if (response.status === 404) throw new Error("miss");
       if (!response.ok) throw new Error("network");
-      const data = await response.json();
-      if (!data || data.erro) throw new Error("miss");
-      const uf = String(data.uf || "").toUpperCase();
+      const data = (await response.json()) as { city?: string; state?: string };
+      const uf = String(data.state || "").toUpperCase();
       const zone = UF_ZONE[uf] || "se";
       const base = ZONE_RATE[zone];
-      setPlace(t("product.cepWhere", { city: data.localidade || "", uf }));
+      setPlace(t("product.cepWhere", { city: data.city || "", uf }));
       setRates([
         { key: "product.pac", price: base.pac * factor, min: base.pacDays[0], max: base.pacDays[1] },
         { key: "product.sedex", price: base.sedex * factor, min: base.sedexDays[0], max: base.sedexDays[1] },
