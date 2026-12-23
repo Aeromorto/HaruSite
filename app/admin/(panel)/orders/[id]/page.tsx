@@ -4,6 +4,8 @@ import { findOrderById, findShipmentRecord } from "@/app/_lib/store";
 import { environment as shipmentEnvironment } from "@/app/_lib/melhor-envio";
 import ShippingForm from "../../../_components/shippingForm";
 import ShipmentActions from "../../../_components/shipmentActions";
+import InvoiceActions from "../../../_components/invoiceActions";
+import { findInvoice, nfeloConfig } from "@/app/_lib/nfelo";
 import {
   PAYMENT_LABEL,
   SHIPPING_LABEL,
@@ -33,6 +35,15 @@ interface Address {
   whatsapp?: string;
 }
 
+const INVOICE_LABEL: Record<string, string> = {
+  queued: "na fila",
+  sending: "enviando à SEFAZ",
+  authorized: "autorizada",
+  rejected: "rejeitada",
+  error: "erro",
+  cancelled: "cancelada",
+};
+
 function parseJson<T>(value: string, fallback: T): T {
   try {
     return JSON.parse(value) as T;
@@ -48,6 +59,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const shipment = await findShipmentRecord(order.reference, shipmentEnvironment()).catch(
     () => undefined,
   );
+  const nfe = nfeloConfig();
+  const invoice = nfe.ok ? await findInvoice(order.id, nfe.ambiente).catch(() => undefined) : undefined;
   const items = parseJson<Line[]>(order.itemsJson, []);
   const address = parseJson<Address>(order.addressJson, {});
 
@@ -180,6 +193,48 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <p className="text-muted">Nenhuma etiqueta registrada para este pedido.</p>
         )}
         <ShippingForm id={order.id} current={order.shippingStatus} />
+      </section>
+      <section className="flex flex-col gap-3 border border-black/10 bg-white/40 p-4 text-sm sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-[Cormorant_Garamond_Variable] text-2xl font-medium text-olive-deep">
+            Nota fiscal
+          </h2>
+          {nfe.ok ? (
+            <span className="badge badge-sm badge-ghost whitespace-nowrap">
+              {nfe.ambiente === 1 ? "produção" : "homologação"}
+            </span>
+          ) : null}
+        </div>
+        {!nfe.ok ? (
+          <p className="text-muted">NFelo não configurado (falta NFELO_API_KEY).</p>
+        ) : (
+          <>
+            {invoice ? (
+              <div className="flex flex-col gap-1">
+                <p>
+                  Status: {INVOICE_LABEL[invoice.status] || invoice.status}
+                  {invoice.number != null ? ` · nº ${invoice.number}, série ${invoice.serie ?? "—"}` : ""}
+                </p>
+                {invoice.xMotivo ? (
+                  <p className="text-muted">
+                    SEFAZ {invoice.cStat}: {invoice.xMotivo}
+                  </p>
+                ) : null}
+                {invoice.accessKey ? <p className="break-all text-xs">Chave: {invoice.accessKey}</p> : null}
+                <p className="text-xs text-muted">
+                  Atualizado em {new Date(invoice.updatedAt).toLocaleString("pt-BR")} · DANFE e XML no painel do NFelo
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted">Nenhuma nota emitida para este pedido.</p>
+            )}
+            <InvoiceActions
+              orderId={order.id}
+              status={invoice?.nfeloId ? invoice.status : ""}
+              hasDocument={Boolean(order.paymentId)}
+            />
+          </>
+        )}
       </section>
     </>
   );
