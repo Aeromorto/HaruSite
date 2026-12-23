@@ -577,6 +577,8 @@ body.is-essay .page-head__lead {
 
 .product {
   display: grid;
+  /* Sem isto, no celular a coluna cresce até o conteúdo e a página passa da tela. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.2rem;
   padding: calc(var(--nav-h) + 3rem) var(--page-pad) 3.4rem;
   width: 100%;
