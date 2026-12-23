@@ -35,7 +35,9 @@ export async function POST(request: Request) {
     if (started.send && started.token) {
       // O link sai depois da resposta: o checkout não espera o Resend.
       const verifyUrl = `${siteUrl()}/api/auth/verify?token=${encodeURIComponent(started.token)}&lang=${started.lang}`;
-      after(() => sendAccessLink({ email, url: verifyUrl, token: started.token }));
+      after(() =>
+        sendAccessLink({ email, url: verifyUrl, token: started.token, code: started.code }),
+      );
     }
     // Resposta sempre igual para não revelar se o e-mail já tem conta.
     return NextResponse.json({ ok: true });

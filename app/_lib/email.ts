@@ -241,6 +241,7 @@ export async function sendAccessLink(input: {
   email: string;
   url: string;
   token: string;
+  code: string;
 }): Promise<string | null> {
   const to = String(input.email || "")
     .trim()
@@ -252,18 +253,30 @@ export async function sendAccessLink(input: {
     console.warn("Resend: acesso não configurado (RESEND_API_KEY / RESEND_TEMPLATE_ACESSO)");
     return null;
   }
-  return sendTemplate({
+  const base = {
     apiKey,
     from: env("RESEND_FROM_ACESSO") || "HARU <acesso@mail.harunaturais.com.br>",
     templateId,
     to,
-    subject: "Seu link de acesso à HARU",
-    variables: {
-      LINK_ACESSO: esc(input.url),
-      VALIDADE: "30 minutos",
-      LOJA_URL: siteUrl(),
-    },
-    idempotencyKey: `haru-acesso-${tokenDigest(input.token)}`,
+    // O código vai também no assunto: aparece mesmo antes de o template ter {{{CODIGO}}}.
+    subject: `Seu código de acesso à HARU: ${input.code}`,
     label: "acesso",
+  };
+  const variables = {
+    LINK_ACESSO: esc(input.url),
+    VALIDADE: "30 minutos",
+    LOJA_URL: siteUrl(),
+  };
+  const sent = await sendTemplate({
+    ...base,
+    variables: { ...variables, CODIGO: esc(input.code) },
+    idempotencyKey: `haru-acesso-${tokenDigest(input.token)}`,
+  });
+  if (sent) return sent;
+  // Se o template ainda não declara CODIGO e o Resend recusar, manda sem ele.
+  return sendTemplate({
+    ...base,
+    variables,
+    idempotencyKey: `haru-acesso-${tokenDigest(input.token)}-sem-codigo`,
   });
 }

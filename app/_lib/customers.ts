@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { PRODUCTS } from "@/app/_data/products";
 import type { AccountAddress, AccountCartLine, AccountProfile } from "./accountTypes";
 import { db } from "./db";
@@ -7,6 +7,8 @@ import { cleanAddress } from "./pay";
 export type AccountLang = "pt" | "en";
 
 export const LOGIN_TOKEN_MINUTES = 30;
+export const LOGIN_CODE_MINUTES = 10;
+const LOGIN_CODE_ATTEMPTS = 5;
 export const SESSION_DAYS = 30;
 const RESEND_COOLDOWN_MS = 60_000;
 
@@ -35,6 +37,8 @@ export interface LoginTokenPreview {
 
 export interface StartedLogin {
   token: string;
+  /** Código de 6 dígitos que vai no mesmo e-mail do link. */
+  code: string;
   lang: AccountLang;
   send: boolean;
 }
@@ -94,6 +98,11 @@ export function normalizeLang(value: unknown): AccountLang {
 
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+// O código é curto: o hash leva o id do token para não ser igual entre logins.
+function codeHash(tokenId: string, code: string): string {
+  return createHash("sha256").update(`${tokenId}:${code}`).digest("hex");
 }
 
 function newToken(): string {
@@ -184,10 +193,13 @@ export async function startLoginToken(input: {
     [input.email],
   );
   if (recent && Date.now() - Date.parse(recent.created_at) < RESEND_COOLDOWN_MS) {
-    return { token: "", lang: input.lang, send: false };
+    return { token: "", code: "", lang: input.lang, send: false };
   }
 
   const token = newToken();
+  const id = randomUUID();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const codeExpiresAt = new Date(Date.now() + LOGIN_CODE_MINUTES * 60_000).toISOString();
   const expiresAt = new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60_000).toISOString();
   // Um link novo invalida os anteriores ainda pendentes do mesmo e-mail.
   await db.run(
@@ -195,11 +207,22 @@ export async function startLoginToken(input: {
     [at, input.email],
   );
   await db.run(
-    `INSERT INTO customer_login_tokens (id,token_hash,email,whatsapp,lang,expires_at,created_at)
-     VALUES (?,?,?,?,?,?,?)`,
-    [randomUUID(), hashToken(token), input.email, input.whatsapp, input.lang, expiresAt, at],
+    `INSERT INTO customer_login_tokens
+       (id,token_hash,email,whatsapp,lang,expires_at,created_at,code_hash,code_expires_at)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
+    [
+      id,
+      hashToken(token),
+      input.email,
+      input.whatsapp,
+      input.lang,
+      expiresAt,
+      at,
+      codeHash(id, code),
+      codeExpiresAt,
+    ],
   );
-  return { token, lang: input.lang, send: true };
+  return { token, code, lang: input.lang, send: true };
 }
 
 /** Confere se o link ainda vale sem consumi-lo (para a página do botão Entrar). */
@@ -267,16 +290,30 @@ export async function consumeLoginToken(token: string): Promise<
   | null
 > {
   if (!token || token.length > 200) return null;
-  const hash = hashToken(token);
   const at = nowIso();
   const row = await db.first<LoginTokenRow>(
     `SELECT id,email,whatsapp,lang,expires_at,created_at FROM customer_login_tokens
      WHERE token_hash=? AND used_at IS NULL AND expires_at > ?`,
-    [hash, at],
+    [hashToken(token), at],
   );
   if (!row) return null;
-  // Cliente e sessão são preparados antes do UPDATE condicional: se o token
-  // tiver sido consumido em paralelo, a sessão recém-criada é removida.
+  return openSession(row);
+}
+
+type OpenedSession = {
+  sessionToken: string;
+  expiresAt: string;
+  customer: Customer;
+  lang: AccountLang;
+};
+
+/**
+ * Marca o pedido de login como usado e abre a sessão. Cliente e sessão são
+ * preparados antes do UPDATE condicional: se o mesmo pedido tiver sido usado em
+ * paralelo (link e código ao mesmo tempo), a sessão recém-criada é removida.
+ */
+async function openSession(row: LoginTokenRow): Promise<OpenedSession | null> {
+  const at = nowIso();
   const customer = await findOrCreateCustomerForLogin(row.email, row.whatsapp);
   const session = await createCustomerSession(customer.id);
   const cleanup = () =>
@@ -289,8 +326,8 @@ export async function consumeLoginToken(token: string): Promise<
   try {
     const result = await db.run(
       `UPDATE customer_login_tokens SET used_at=?
-       WHERE token_hash=? AND used_at IS NULL AND expires_at > ?`,
-      [at, hash, at],
+       WHERE id=? AND used_at IS NULL AND expires_at > ?`,
+      [at, row.id, at],
     );
     changes = result.changes;
   } catch (error) {
@@ -307,6 +344,45 @@ export async function consumeLoginToken(token: string): Promise<
     customer,
     lang: normalizeLang(row.lang),
   };
+}
+
+/**
+ * Entra com o código de 6 dígitos do último e-mail de acesso. Vale por
+ * LOGIN_CODE_MINUTES e aceita LOGIN_CODE_ATTEMPTS tentativas; depois disso é
+ * preciso pedir outro e-mail.
+ */
+export async function consumeLoginCode(
+  emailInput: string,
+  codeInput: string,
+): Promise<{ ok: true; session: OpenedSession } | { ok: false; error: "code" | "expired" | "locked" }> {
+  const email = normalizeEmail(emailInput);
+  const code = String(codeInput || "").replace(/\D/g, "");
+  if (!validEmail(email) || code.length !== 6) return { ok: false, error: "code" };
+  const at = nowIso();
+  const row = await db.first<LoginTokenRow & { code_hash: string | null; code_expires_at: string | null }>(
+    `SELECT id,email,whatsapp,lang,expires_at,created_at,code_hash,code_expires_at
+     FROM customer_login_tokens
+     WHERE email=? AND used_at IS NULL AND expires_at > ?
+     ORDER BY created_at DESC LIMIT 1`,
+    [email, at],
+  );
+  if (!row?.code_hash || !row.code_expires_at || row.code_expires_at <= at) {
+    return { ok: false, error: "expired" };
+  }
+  // A tentativa conta antes da comparação: duas abas não ganham tentativas extras.
+  const counted = await db.run(
+    `UPDATE customer_login_tokens SET code_attempts=code_attempts+1
+     WHERE id=? AND used_at IS NULL AND code_attempts < ?`,
+    [row.id, LOGIN_CODE_ATTEMPTS],
+  );
+  if (counted.changes <= 0) return { ok: false, error: "locked" };
+  const expected = Buffer.from(row.code_hash, "hex");
+  const given = Buffer.from(codeHash(row.id, code), "hex");
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+    return { ok: false, error: "code" };
+  }
+  const session = await openSession(row);
+  return session ? { ok: true, session } : { ok: false, error: "expired" };
 }
 
 export async function findCustomerSession(token: string): Promise<CustomerSession | null> {
