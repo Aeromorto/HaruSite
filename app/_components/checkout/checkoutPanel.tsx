@@ -96,6 +96,7 @@ export default function CheckoutPanel({
   const [step, setStep] = useState<"contact" | "address" | "pay" | "done">("contact");
   const [linkSent, setLinkSent] = useState(false);
   const [code, setCode] = useState("");
+  const [signedAs, setSignedAs] = useState("");
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [address, setAddress] = useState<AddressForm>(emptyAddress);
@@ -249,8 +250,12 @@ export default function CheckoutPanel({
     const look = async () => {
       const response = await fetch("/api/account", { headers: { Accept: "application/json" } });
       if (cancelled || !response.ok) return;
-      const body = (await response.json().catch(() => null)) as { ok?: boolean } | null;
+      const body = (await response.json().catch(() => null)) as
+        | { ok?: boolean; profile?: { email?: string } }
+        | null;
       if (!body?.ok) return;
+      // Só vale a sessão do e-mail digitado: outra conta aberta neste navegador não passa.
+      if ((body.profile?.email || "").toLowerCase() !== email.trim().toLowerCase()) return;
       setLinkSent(false);
       setNote("");
       setStep("address");
@@ -260,7 +265,50 @@ export default function CheckoutPanel({
       cancelled = true;
       window.clearInterval(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkSent]);
+
+  // Quem já entrou neste navegador vê o e-mail da conta e escolhe seguir com ela ou trocar.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/account", { headers: { Accept: "application/json" } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { ok?: boolean; profile?: { email?: string; whatsapp?: string; address?: Partial<AddressForm> } } | null) => {
+        if (cancelled || !body?.ok || !body.profile?.email) return;
+        const profile = body.profile;
+        setSignedAs(profile.email || "");
+        setEmail(profile.email || "");
+        setWhatsapp(profile.whatsapp || "");
+        const saved = profile.address || {};
+        setAddress((prev) => {
+          const next = { ...prev };
+          for (const key of Object.keys(emptyAddress) as (keyof AddressForm)[]) {
+            if (!next[key] && typeof saved[key] === "string") next[key] = saved[key] as string;
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function switchEmail() {
+    setBusy(true);
+    try {
+      await post("/api/auth/logout", {});
+    } catch {
+      /* a sessão expira sozinha */
+    } finally {
+      setBusy(false);
+    }
+    setSignedAs("");
+    setEmail("");
+    setWhatsapp("");
+    setAddress(emptyAddress);
+    setNote("");
+  }
 
   function continueAddress() {
     const cep = address.cep.replace(/\D/g, "");
@@ -521,7 +569,27 @@ export default function CheckoutPanel({
     <form onSubmit={(event) => event.preventDefault()} noValidate>
       <p className="cart-check-lead">{t("check.lead")}</p>
 
-      {step === "contact" && (
+      {step === "contact" && signedAs && (
+        <fieldset className="check-step">
+          <p className="product__block-lead">{t("check.signedAs", { email: signedAs })}</p>
+          <button
+            type="button"
+            className="product__cta"
+            onClick={() => {
+              setNote("");
+              setStep("address");
+            }}
+          >
+            {t("check.continue")}
+          </button>
+          <button type="button" className="cart-back" onClick={switchEmail} disabled={busy}>
+            {t("check.otherEmail")}
+          </button>
+          {noteBox}
+        </fieldset>
+      )}
+
+      {step === "contact" && !signedAs && (
         <fieldset className="check-step">
           <label htmlFor="checkEmail">{t("check.email")}</label>
           <input
@@ -588,7 +656,7 @@ export default function CheckoutPanel({
           <div className="ship__row">
             <input id="checkCep" inputMode="numeric" value={address.cep} placeholder={t("product.cepPh")} onChange={(e) => setField("cep", e.target.value)} />
             <button type="button" disabled={busy} onClick={lookupCep}>
-              {t("product.cepGo")}
+              {t("check.cepGo")}
             </button>
           </div>
           <label htmlFor="checkStreet">{t("check.street")}</label>
