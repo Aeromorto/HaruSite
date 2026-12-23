@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CartLine } from "../cart/cartContext";
 import { useI18n, money } from "@/app/_lib/i18n";
 import { sessionId, track } from "@/app/_lib/trackClient";
+import { moneyBr, quoteFrete, type FreteRate } from "@/app/_lib/frete";
 
 interface AddressForm {
   name: string;
@@ -85,12 +86,20 @@ export default function CheckoutPanel({
   const [coupon, setCoupon] = useState("");
   const [applied, setApplied] = useState("");
   const [total, setTotal] = useState<number | null>(null);
+  const [shipCost, setShipCost] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [pendingId, setPendingId] = useState("");
+  const [rates, setRates] = useState<FreteRate[] | null>(null);
+  const [service, setService] = useState("");
+  const [shipNote, setShipNote] = useState("");
+  const [shipTry, setShipTry] = useState(0);
   const brick = useRef<{ unmount: () => void } | null>(null);
 
   const payloadItems = items.map((line) => ({ id: line.id, qty: line.qty }));
+  const cartKey = items.map((line) => `${line.slug}:${line.qty}`).join("|");
+  // O servidor recota o frete pelo CEP do endereço; o navegador só manda o serviço.
+  const shipping = { cep: address.cep, uf: address.uf, serviceId: service };
 
   function setField(key: keyof AddressForm, value: string) {
     setAddress((prev) => ({ ...prev, [key]: value }));
@@ -200,6 +209,10 @@ export default function CheckoutPanel({
     }
     setAddress((prev) => ({ ...prev, cep, uf: prev.uf.toUpperCase() }));
     setNote("");
+    setRates(null);
+    setService("");
+    setShipCost(null);
+    setShipNote(t("ship.loading"));
     setStep("pay");
     track({
       kind: "checkout",
@@ -213,7 +226,11 @@ export default function CheckoutPanel({
     setBusy(true);
     setNote("");
     try {
-      const quote = await post("/api/pay/quote", { items: payloadItems, coupon });
+      const quote = await post("/api/pay/quote", {
+        items: payloadItems,
+        coupon,
+        shipping: service ? shipping : null,
+      });
       if (!quote.ok) {
         setApplied("");
         setNote(t("check.couponErr"));
@@ -221,6 +238,7 @@ export default function CheckoutPanel({
       }
       setApplied(String(quote.code || ""));
       setTotal(Number(quote.total));
+      setShipCost(service ? Number(quote.shipping) : null);
       setNote(quote.code ? t("check.couponOk") : "");
     } catch {
       setNote(t("check.payOff"));
@@ -229,15 +247,40 @@ export default function CheckoutPanel({
     }
   }
 
+  // Opções de envio do endereço confirmado. A mais barata já vem marcada.
   useEffect(() => {
     if (step !== "pay") return;
+    let gone = false;
+    quoteFrete(
+      address.cep,
+      address.uf,
+      items.map((line) => ({ slug: line.slug, qty: line.qty })),
+    )
+      .then((quote) => {
+        if (gone) return;
+        const sorted = [...quote.rates].sort((a, b) => a.price - b.price);
+        setRates(sorted);
+        setService(sorted[0]?.id || "");
+        setShipNote(sorted.length ? "" : t("ship.none"));
+      })
+      .catch(() => {
+        if (!gone) setShipNote(t("ship.err"));
+      });
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, address.cep, address.uf, cartKey, shipTry]);
+
+  useEffect(() => {
+    if (step !== "pay" || !service) return;
     let gone = false;
     const boxId = "haru-pay-brick";
 
     async function mount() {
       const [config, quote] = await Promise.all([
         fetch("/api/pay/config", { headers: { Accept: "application/json" } }).then((res) => res.json()),
-        post("/api/pay/quote", { items: payloadItems, coupon: applied }),
+        post("/api/pay/quote", { items: payloadItems, coupon: applied, shipping }),
       ]);
       if (gone) return;
       if (!config.ok || !config.publicKey) {
@@ -249,6 +292,7 @@ export default function CheckoutPanel({
         return;
       }
       setTotal(Number(quote.total));
+      setShipCost(service ? Number(quote.shipping) : null);
       await loadSdk();
       if (gone || !window.MercadoPago) return;
       const mp = new window.MercadoPago(String(config.publicKey), {
@@ -277,16 +321,20 @@ export default function CheckoutPanel({
               email: email.trim().toLowerCase(),
               whatsapp: whatsapp.replace(/\D/g, ""),
               address: { ...address, whatsapp: whatsapp.replace(/\D/g, "") },
+              shipping,
               formData,
               sessionId: sessionId(),
               idempotencyKey: crypto.randomUUID(),
             });
             if (!payment.ok || payment.status === "rejected" || !payment.id) {
-              const key = payment.error === "auth"
-                ? "check.authErr"
-                : payment.status === "rejected"
-                  ? "check.payRejected"
-                  : "check.payErr";
+              const key =
+                payment.error === "auth"
+                  ? "check.authErr"
+                  : payment.error === "shipping"
+                    ? "ship.err"
+                    : payment.status === "rejected"
+                      ? "check.payRejected"
+                      : "check.payErr";
               setNote(t(key));
               throw new Error("rejected");
             }
@@ -319,9 +367,9 @@ export default function CheckoutPanel({
       brick.current?.unmount();
       brick.current = null;
     };
-    // O brick remonta quando o cupom aplicado muda. O endereço já foi confirmado.
+    // O brick remonta quando o cupom ou o envio mudam: o valor cobrado muda junto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, applied]);
+  }, [step, applied, service]);
 
   useEffect(() => {
     if (!pendingId || step !== "pay") return;
@@ -452,6 +500,41 @@ export default function CheckoutPanel({
         <fieldset className="check-step">
           <p className="check-step__title">{t("check.pay")}</p>
           <p className="product__block-lead">{t("check.payHint")}</p>
+          <p className="check-step__title">{t("ship.options")}</p>
+          {rates && rates.length > 0 && (
+            <ul className="ship__opts ship__opts--pick">
+              {rates.map((rate) => (
+                <li key={rate.id}>
+                  <label className="ship__opt">
+                    <input
+                      type="radio"
+                      name="checkShip"
+                      value={rate.id}
+                      checked={service === rate.id}
+                      onChange={() => setService(rate.id)}
+                    />
+                    <span className="ship__svc">{rate.name}</span>
+                    <span className="ship__days">{t("product.daysRange", { a: rate.min, b: rate.max })}</span>
+                    <span className="ship__price">{moneyBr(rate.price)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="ship__note" hidden={!shipNote}>
+            {shipNote}
+          </p>
+          {shipNote === t("ship.err") && (
+            <button
+              type="button"
+              onClick={() => {
+                setShipNote(t("ship.loading"));
+                setShipTry((n) => n + 1);
+              }}
+            >
+              {t("ship.retry")}
+            </button>
+          )}
           <label htmlFor="checkCoupon">{t("check.coupon")}</label>
           <div className="ship__row">
             <input id="checkCoupon" value={coupon} placeholder={t("check.couponPh")} onChange={(e) => setCoupon(e.target.value)} />
@@ -461,6 +544,11 @@ export default function CheckoutPanel({
           </div>
           {total != null && (
             <div className="check-totals">
+              {shipCost != null && (
+                <p>
+                  <span>{t("product.ship")}</span> <span>{money(shipCost)}</span>
+                </p>
+              )}
               <p className="check-totals__pay">
                 <span>{t("check.total")}</span> <strong>{money(total)}</strong>
               </p>

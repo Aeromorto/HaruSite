@@ -61,22 +61,19 @@ export async function POST(request: Request) {
         ? (data.shipping as Record<string, unknown>)
         : {};
     const serviceId = String(shippingInput.serviceId || "");
+    // Sem serviço de envio escolhido o pedido não sai: antes a loja cobrava só os produtos.
+    if (!serviceId) throw new PayError("shipping");
     const base = quoteOrder(data.items, String(data.coupon || ""), state.live);
-    // A V7.0 cobra o total do catálogo quando o checkout não escolhe um serviço.
-    const rate = serviceId
-      ? await selectedShipping(
-          address.cep,
-          address.uf,
-          catalogQuoteItems(base.lines),
-          serviceId,
-          true,
-        )
-      : null;
-    const snapshot = rate ? quoteSnapshot(rate) : null;
+    const rate = await selectedShipping(
+      address.cep,
+      address.uf,
+      catalogQuoteItems(base.lines),
+      serviceId,
+      true,
+    );
+    const snapshot = quoteSnapshot(rate);
 
-    const order = rate
-      ? quoteOrder(data.items, String(data.coupon || ""), state.live, rate.priceCents)
-      : base;
+    const order = quoteOrder(data.items, String(data.coupon || ""), state.live, rate.priceCents);
     const form =
       data.formData && typeof data.formData === "object"
         ? (data.formData as Record<string, unknown>)
@@ -102,9 +99,9 @@ export async function POST(request: Request) {
         subtotalCents: Math.round(order.subtotal * 100),
         discountCents: Math.round(order.discount * 100),
         shippingCents: order.shipping_cents,
-        shippingService: rate?.serviceId || "",
-        shippingName: rate ? (rate.company ? `${rate.company} ${rate.name}` : rate.name) : "",
-        shippingQuoteJson: snapshot ? JSON.stringify(snapshot) : "",
+        shippingService: rate.serviceId,
+        shippingName: rate.company ? `${rate.company} ${rate.name}` : rate.name,
+        shippingQuoteJson: JSON.stringify(snapshot),
         totalCents: order.total_cents,
         paymentStatus: String(payment.status || "pending"),
         statusDetail: String(payment.status_detail || ""),

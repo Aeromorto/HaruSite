@@ -1347,3 +1347,43 @@ fieldset.check-step .ship__row button {
 }
 
 
+
+/* Opções de envio no checkout: escolher o serviço antes de pagar. */
+.ship__opts--pick {
+  max-width: none;
+  margin-top: 0.4rem;
+}
+
+.check-step .ship__opts--pick .ship__opt {
+  display: grid;
+  margin: 0;
+  padding: 0.8rem 0;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: inherit;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "pick svc price"
+    "pick days price";
+  column-gap: 0.75rem;
+  row-gap: 0.15rem;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ship__opts--pick li:first-child .ship__opt {
+  border-top: 1px solid color-mix(in srgb, var(--olive-deep) 14%, transparent);
+}
+
+.check-step .ship__opts--pick .ship__opt input {
+  grid-area: pick;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--olive-deep);
+}
+
+.ship__opts--pick .ship__svc { grid-area: svc; }
+.ship__opts--pick .ship__days { grid-area: days; }
+.ship__opts--pick .ship__price { grid-area: price; }
