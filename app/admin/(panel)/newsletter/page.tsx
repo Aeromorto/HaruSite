@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import { listNewsletterPage, newsletterStatusCounts } from "@/app/_lib/store";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function NewsletterPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const pick = (key: string) => (Array.isArray(sp[key]) ? sp[key][0] : sp[key]) || "";
   const q = pick("q").trim().slice(0, 120);

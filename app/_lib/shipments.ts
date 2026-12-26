@@ -109,8 +109,11 @@ function cartExpired(row: Pick<Shipment, "cart_expires_at">): boolean {
 }
 
 const STATUS_RANK: Record<string, number> = {
+  creating: 0,
+  unknown: 0,
   pending: 1,
   cart: 1,
+  buying: 1.5,
   released: 2,
   generated: 3,
   received: 4,
@@ -124,7 +127,8 @@ const STATUS_RANK: Record<string, number> = {
 };
 
 const STATUS_RANK_SQL = `CASE status
-  WHEN 'pending' THEN 1 WHEN 'cart' THEN 1 WHEN 'released' THEN 2
+  WHEN 'creating' THEN 0 WHEN 'unknown' THEN 0
+  WHEN 'pending' THEN 1 WHEN 'cart' THEN 1 WHEN 'buying' THEN 1.5 WHEN 'released' THEN 2
   WHEN 'generated' THEN 3 WHEN 'received' THEN 4 WHEN 'posted' THEN 5
   WHEN 'paused' THEN 5.2 WHEN 'suspended' THEN 5.3 WHEN 'undelivered' THEN 5.4
   WHEN 'delivered' THEN 6 WHEN 'canceled' THEN 7 WHEN 'cancelled' THEN 7
@@ -193,6 +197,7 @@ export async function createShipment(
     throw new HttpError(400, "volume", "O envio precisa caber em um único volume");
   }
   const box = rate.packages[0];
+  const currentEnvironment = environment();
   const existing = await db.first<{
     status: string;
     cart_expires_at: string | null;
@@ -202,22 +207,38 @@ export async function createShipment(
     [reference],
   );
   if (existing) {
-    if (existing.environment !== environment()) {
+    if (existing.environment !== currentEnvironment) {
       throw new HttpError(409, "exists", "Pedido já tem envio em outro ambiente");
     }
     const reusable =
       ["cancelled", "canceled"].includes(existing.status) ||
       (existing.status === "cart" && cartExpired({ cart_expires_at: existing.cart_expires_at }));
     if (!reusable) throw new HttpError(409, "exists", "Pedido já tem envio");
-    await db.run("DELETE FROM shipments WHERE reference=?", [reference]);
+    // Reivindica a linha existente de forma condicional: dois cliques
+    // simultâneos não podem apagar/recriar o envio um do outro.
+    const at = new Date().toISOString();
+    const { changes } = await db.run(
+      `UPDATE shipments
+       SET environment=?,melhor_envio_id=NULL,status='creating',tracking=NULL,
+           price_cents=NULL,service_id=NULL,quote_cents=NULL,cost_diff_cents=NULL,
+           cart_expires_at=NULL,updated_at=?
+       WHERE reference=? AND environment=?
+         AND (status IN ('cancelled','canceled')
+           OR (status='cart' AND cart_expires_at IS NOT NULL AND cart_expires_at<=?))`,
+      [currentEnvironment, at, reference, currentEnvironment, at],
+    );
+    if (!changes) throw new HttpError(409, "exists", "Pedido já tem envio");
+  } else {
+    const { changes } = await db.run(
+      "INSERT INTO shipments(reference,environment,status) VALUES(?,?,'creating') ON CONFLICT DO NOTHING",
+      [reference, currentEnvironment],
+    );
+    if (!changes) throw new HttpError(409, "exists", "Pedido já tem envio");
   }
-  const { changes } = await db.run(
-    "INSERT INTO shipments(reference,environment,status) VALUES(?,?,'creating') ON CONFLICT DO NOTHING",
-    [reference, environment()],
-  );
-  if (!changes) throw new HttpError(409, "exists", "Pedido já tem envio");
+
+  let created: { id?: string; price?: string | number };
   try {
-    const created = await post<{ id?: string; price?: string | number }>("cart", {
+    created = await post<{ id?: string; price?: string | number }>("cart", {
       service: Number(serviceId),
       agency: agency(),
       from,
@@ -267,14 +288,32 @@ export async function createShipment(
         tags: [{ tag: reference, url: null }],
       },
     });
-    if (!created.id) throw new UnknownOutcomeError("Resposta sem id do envio");
-    const priceCents = Math.round(Number(created.price ?? 0) * 100);
-    const cartExpiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
-    await db.run(
+  } catch (error) {
+    // Recusa clara libera nova tentativa; resultado incerto fica para conferência.
+    if (error instanceof UnknownOutcomeError) {
+      await setStatus(reference, "unknown", "creating");
+    } else {
+      await db.run(
+        "DELETE FROM shipments WHERE reference=? AND status='creating' AND melhor_envio_id IS NULL",
+        [reference],
+      );
+    }
+    throw error;
+  }
+
+  if (!created.id) {
+    await setStatus(reference, "unknown", "creating");
+    throw new UnknownOutcomeError("Resposta sem id do envio");
+  }
+
+  const priceCents = Math.round(Number(created.price ?? 0) * 100);
+  const cartExpiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
+  try {
+    const { changes: saved } = await db.run(
       `UPDATE shipments
        SET melhor_envio_id=?,status='cart',price_cents=?,service_id=?,quote_cents=?,
          cost_diff_cents=?,cart_expires_at=?,updated_at=?
-       WHERE reference=?`,
+       WHERE reference=? AND status='creating'`,
       [
         created.id,
         priceCents,
@@ -286,13 +325,28 @@ export async function createShipment(
         reference,
       ],
     );
-  } catch (error) {
-    // Recusa clara libera nova tentativa; resultado incerto fica travado para conferência.
-    if (error instanceof UnknownOutcomeError) {
-      await setStatus(reference, "unknown", "creating");
-    } else {
-      await db.run("DELETE FROM shipments WHERE reference=?", [reference]);
+    if (!saved) {
+      console.error("Envio criado no Melhor Envio sem linha local em 'creating':", reference, created.id);
     }
+  } catch (error) {
+    // O envio remoto já existe: nunca apaga a linha local. Tenta ao menos guardar
+    // o ID para permitir sincronização/recovery depois.
+    console.error(
+      "Envio criado no Melhor Envio, mas falhou ao gravar no banco:",
+      reference,
+      created.id,
+      error instanceof Error ? error.message : "erro",
+    );
+    await db
+      .run(
+        `UPDATE shipments
+         SET melhor_envio_id=COALESCE(melhor_envio_id,?),
+             status=CASE WHEN status='creating' THEN 'unknown' ELSE status END,
+             updated_at=?
+         WHERE reference=?`,
+        [created.id, new Date().toISOString(), reference],
+      )
+      .catch(() => undefined);
     throw error;
   }
   return findShipment(reference);
@@ -332,6 +386,29 @@ async function remoteId(reference: string): Promise<string> {
     throw new HttpError(409, "missing_id", "Envio sem id: confira no painel do Melhor Envio");
   }
   return row.melhor_envio_id;
+}
+
+/**
+ * Libera uma nova tentativa quando não há ID remoto (falha/corte durante a
+ * criação). O admin precisa conferir o painel do Melhor Envio antes: um
+ * carrinho remoto pode ter sido criado sem termos recebido o ID.
+ */
+export async function resetShipment(reference: string) {
+  const row = await findShipment(reference);
+  if (!["creating", "unknown"].includes(row.status) || row.melhor_envio_id) {
+    throw new HttpError(
+      409,
+      "status",
+      `Envio está em "${row.status}" e não pode ser liberado sem conferência`,
+    );
+  }
+  const { changes } = await db.run(
+    `DELETE FROM shipments
+     WHERE reference=? AND environment=? AND status IN ('creating','unknown')
+       AND melhor_envio_id IS NULL`,
+    [reference, environment()],
+  );
+  if (!changes) throw new HttpError(409, "status", "Envio mudou de estado; recarregue a página");
 }
 
 export async function generateShipment(reference: string) {
@@ -404,13 +481,20 @@ export async function applyShipment(id: string, data?: RemoteStatus, confirmed =
   const currentRank = STATUS_RANK[row.status];
   const nextRank = STATUS_RANK[status];
   if (nextRank == null) return;
-  if (currentRank != null && nextRank < currentRank) return;
+  // Compra com resultado incerto pode ser confirmada como ainda no carrinho
+  // pela sincronização: nesse caso o admin pode tentar comprar de novo.
+  const confirmedRecovery =
+    confirmed && row.status === "buying" && (status === "cart" || data.status === "pending");
+  if (!confirmedRecovery && currentRank != null && nextRank < currentRank) return;
   // delivered/cancelado são finais: não regride, mas repete o mesmo estado para
   // reconciliar o pedido se uma tentativa anterior falhou no meio.
   if (["delivered", "canceled", "cancelled"].includes(row.status) && row.status !== status) {
     return;
   }
   const at = new Date().toISOString();
+  const rankForSql = confirmedRecovery
+    ? Math.max(nextRank, currentRank ?? nextRank)
+    : nextRank;
   // Condição no próprio UPDATE evita que um webhook atrasado sobrescreva uma
   // transição mais avançada gravada entre a leitura e a escrita.
   const { changes } = await db.run(
@@ -418,7 +502,7 @@ export async function applyShipment(id: string, data?: RemoteStatus, confirmed =
      WHERE melhor_envio_id=? AND environment=?
        AND (status=? OR (status NOT IN ${FINAL_STATUSES}
          AND (${STATUS_RANK_SQL}) <= ?))`,
-    [status, data.tracking ?? null, at, id, environment(), status, nextRank],
+    [status, data.tracking ?? null, at, id, environment(), status, rankForSql],
   );
   if (!changes) return;
   if (status === "posted") {

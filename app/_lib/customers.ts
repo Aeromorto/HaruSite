@@ -178,6 +178,11 @@ export async function findCustomerByEmail(email: string): Promise<Customer | und
   return row ? mapCustomer(row) : undefined;
 }
 
+export async function findCustomerById(id: string): Promise<Customer | undefined> {
+  const row = await findCustomerRowById(id);
+  return row ? mapCustomer(row) : undefined;
+}
+
 /**
  * Cria o token de acesso (gravado só como hash). Retorna `send: false` quando
  * outro pedido para o mesmo e-mail foi feito há menos de 60 s.
@@ -201,27 +206,30 @@ export async function startLoginToken(input: {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const codeExpiresAt = new Date(Date.now() + LOGIN_CODE_MINUTES * 60_000).toISOString();
   const expiresAt = new Date(Date.now() + LOGIN_TOKEN_MINUTES * 60_000).toISOString();
-  // Um link novo invalida os anteriores ainda pendentes do mesmo e-mail.
-  await db.run(
-    "UPDATE customer_login_tokens SET used_at=? WHERE email=? AND used_at IS NULL",
-    [at, input.email],
-  );
-  await db.run(
-    `INSERT INTO customer_login_tokens
-       (id,token_hash,email,whatsapp,lang,expires_at,created_at,code_hash,code_expires_at)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
-    [
-      id,
-      hashToken(token),
-      input.email,
-      input.whatsapp,
-      input.lang,
-      expiresAt,
-      at,
-      codeHash(id, code),
-      codeExpiresAt,
-    ],
-  );
+  // Um link novo invalida os anteriores ainda pendentes do mesmo e-mail; o
+  // lote garante que nunca existam dois links válidos ao mesmo tempo.
+  await db.batch([
+    {
+      sql: "UPDATE customer_login_tokens SET used_at=? WHERE email=? AND used_at IS NULL",
+      params: [at, input.email],
+    },
+    {
+      sql: `INSERT INTO customer_login_tokens
+         (id,token_hash,email,whatsapp,lang,expires_at,created_at,code_hash,code_expires_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      params: [
+        id,
+        hashToken(token),
+        input.email,
+        input.whatsapp,
+        input.lang,
+        expiresAt,
+        at,
+        codeHash(id, code),
+        codeExpiresAt,
+      ],
+    },
+  ]);
   return { token, code, lang: input.lang, send: true };
 }
 

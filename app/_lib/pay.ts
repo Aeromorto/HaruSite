@@ -353,7 +353,9 @@ export function paymentBody(
   };
   if (order.coupon?.code) metadata.coupon = order.coupon.code;
   for (const [key, value] of Object.entries(extraMetadata)) {
-    const clean = clip(value, 80);
+    // A cotação escolhida (dimensões/pacotes) pode passar de 80 chars; guardar
+    // no pagamento permite reconstruir o pedido sem perder o snapshot do frete.
+    const clean = clip(value, key === "shipping_quote" ? 1200 : 80);
     if (clean) metadata[key] = clean;
   }
   const body: Record<string, unknown> = {
@@ -488,6 +490,30 @@ export function referenceForKey(key: string) {
   return `haru-${createHash("sha256").update(key).digest("hex").slice(0, 24)}`;
 }
 
+function originHost(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    return url.host.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function hostVariants(host: string) {
+  const variants = new Set([host]);
+  const match = /^(\[[^\]]+\]|[^:]+)(:\d+)?$/.exec(host);
+  if (!match) return variants;
+  const [, name, port = ""] = match;
+  const bare = name.toLowerCase();
+  if (bare.startsWith("www.")) {
+    variants.add(`${bare.slice(4)}${port}`);
+  } else if (bare.includes(".") && !/^[\d.]+$/.test(bare)) {
+    variants.add(`www.${bare}${port}`);
+  }
+  return variants;
+}
+
 export function originOk(request: Request, requireOrigin = false) {
   const method = request.method.toUpperCase();
   const mutating = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
@@ -511,29 +537,39 @@ export function originOk(request: Request, requireOrigin = false) {
   } catch {
     requestHost = "";
   }
-  const host =
-    request.headers.get("host") || request.headers.get("x-forwarded-host") || requestHost;
+  const host = (
+    request.headers.get("host") ||
+    request.headers.get("x-forwarded-host") ||
+    requestHost
+  ).toLowerCase();
 
-  const site = (process.env.SITE_URL || "").trim();
-  const allowedHosts: string[] = [];
-  if (process.env.NODE_ENV === "production" && site) {
-    try {
-      allowedHosts.push(new URL(site).host);
-    } catch {
-      // sem host válido do site
+  const allowedHosts = new Set<string>();
+  if (process.env.NODE_ENV === "production") {
+    const site = (process.env.SITE_URL || "").trim();
+    if (site) {
+      const siteHost = originHost(site);
+      if (siteHost) {
+        for (const variant of hostVariants(siteHost)) allowedHosts.add(variant);
+      }
     }
-    try {
-      allowedHosts.push(new URL(adminUrl()).host);
-    } catch {
-      // sem host válido do admin
+    const admin = originHost(adminUrl());
+    if (admin) allowedHosts.add(admin);
+    const extra = (process.env.ALLOWED_ORIGINS || "").split(",");
+    for (const raw of extra) {
+      const item = raw.trim();
+      if (!item) continue;
+      const extraHost = item.includes("://")
+        ? originHost(item)
+        : item.replace(/\/+$/, "").toLowerCase();
+      if (extraHost) allowedHosts.add(extraHost);
     }
   }
 
   try {
-    const originHost = new URL(candidate).host;
-    return allowedHosts.length > 0
-      ? allowedHosts.includes(originHost)
-      : Boolean(host) && originHost === host;
+    const originHostValue = new URL(candidate).host.toLowerCase();
+    // Requisições do próprio host (incluindo previews/aliases) são same-origin;
+    // hosts alternativos configurados (apex/www, admin, ALLOWED_ORIGINS) também.
+    return originHostValue === host || allowedHosts.has(originHostValue);
   } catch {
     return false;
   }

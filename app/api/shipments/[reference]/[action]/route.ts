@@ -7,6 +7,7 @@ import {
   cancelShipment,
   generateShipment,
   printShipment,
+  resetShipment,
   syncShipment,
 } from "@/app/_lib/shipments";
 
@@ -42,6 +43,9 @@ export async function POST(
           shipment: await cancelShipment(reference, description),
         });
       }
+      case "reset":
+        await resetShipment(reference);
+        return NextResponse.json({ ok: true });
       default:
         throw new HttpError(404, "action", "Ação inválida");
     }

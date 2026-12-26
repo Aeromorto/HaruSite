@@ -11,6 +11,7 @@ import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto
 import { db } from "./db";
 import { HttpError } from "./http";
 import { credentialState, mpPaymentUrl, mpRequest } from "./pay";
+import { isPaidStatus } from "./orderReconcile";
 import { findOrderById, type OrderRecord } from "./store";
 
 // NFELO_API_URL só existe para testes locais contra um servidor simulado.
@@ -197,34 +198,48 @@ function int(value: unknown) {
   return Number.isInteger(n) ? n : null;
 }
 
-/** Grava o que o NFelo devolveu (POST, GET ou reprocess). */
-async function applyEnvelope(invoiceId: string, data: Record<string, unknown>) {
+/**
+ * Grava o que o NFelo devolveu (POST, GET ou reprocess).
+ * `expectedStatus` permite um UPDATE condicional para transições concorrentes.
+ */
+async function updateInvoiceRow(
+  invoiceId: string,
+  data: Record<string, unknown>,
+  expectedStatus = "",
+) {
   const status = typeof data.status === "string" && data.status ? data.status : null;
-  await db.run(
-    `UPDATE invoices SET
+  const params = [
+    typeof data.id === "string" ? data.id : null,
+    status,
+    int(data.serie),
+    int(data.number),
+    str(data.accessKey),
+    str(data.protocol),
+    status,
+    str(data.cStat),
+    status,
+    str(data.xMotivo),
+    str(data.issuedAt),
+    new Date().toISOString(),
+    invoiceId,
+  ];
+  let sql = `UPDATE invoices SET
        nfelo_id=COALESCE(?,nfelo_id), status=COALESCE(?,status),
        serie=COALESCE(?,serie), number=COALESCE(?,number),
        access_key=COALESCE(?,access_key), protocol=COALESCE(?,protocol),
        c_stat=CASE WHEN ? IS NOT NULL THEN ? ELSE c_stat END,
        x_motivo=CASE WHEN ? IS NOT NULL THEN ? ELSE x_motivo END,
        issued_at=COALESCE(?,issued_at), updated_at=?
-     WHERE id=?`,
-    [
-      typeof data.id === "string" ? data.id : null,
-      status,
-      int(data.serie),
-      int(data.number),
-      str(data.accessKey),
-      str(data.protocol),
-      status,
-      str(data.cStat),
-      status,
-      str(data.xMotivo),
-      str(data.issuedAt),
-      new Date().toISOString(),
-      invoiceId,
-    ],
-  );
+     WHERE id=?`;
+  if (expectedStatus) {
+    sql += " AND status=?";
+    params.push(expectedStatus);
+  }
+  return (await db.run(sql, params)).changes;
+}
+
+async function applyEnvelope(invoiceId: string, data: Record<string, unknown>) {
+  await updateInvoiceRow(invoiceId, data);
   const row = await rowById(invoiceId);
   if (!row) throw new HttpError(500, "invoice_missing");
   return mapInvoice(row);
@@ -407,8 +422,8 @@ export async function emitInvoice(orderId: string, documentInput = "") {
   if (!order) throw new HttpError(404, "order");
   if (config.ambiente === 1) {
     if (!order.live) throw new HttpError(409, "invoice_test_order", "Pedido de teste não recebe nota em produção.");
-    if (order.paymentStatus !== "approved") {
-      throw new HttpError(409, "invoice_unpaid", "A nota só sai com o pagamento aprovado.");
+    if (!isPaidStatus(order.paymentStatus)) {
+      throw new HttpError(409, "invoice_unpaid", "A nota só sai com o pagamento aprovado ou autorizado.");
     }
   }
 
@@ -555,28 +570,59 @@ export async function applyWebhook(raw: string) {
   const nfeloId = typeof data.invoice_id === "string" ? data.invoice_id : "";
   if (!eventId || !type) throw new HttpError(400, "webhook_payload");
 
-  const inserted = await db.run(
-    `INSERT OR IGNORE INTO invoice_events (event_id,type,nfelo_id,payload) VALUES (?,?,?,?)`,
-    [eventId, type, nfeloId || null, raw],
-  );
-  if (!inserted.changes) return { applied: false, duplicate: true };
+  const recordEvent = () =>
+    db.run(
+      `INSERT OR IGNORE INTO invoice_events (event_id,type,nfelo_id,payload) VALUES (?,?,?,?)`,
+      [eventId, type, nfeloId || null, raw],
+    );
+
   const status = EVENT_STATUS[type];
-  if (!status || !nfeloId) return { applied: false };
-  const row = await db.first<InvoiceRow>(`SELECT ${COLUMNS} FROM invoices WHERE nfelo_id=?`, [nfeloId]);
-  if (!row) return { applied: false };
-  const ambiente = int(data.ambiente);
-  if (ambiente !== 1 && ambiente !== 2) return { applied: false };
-  if (ambiente !== row.ambiente) return { applied: false };
-  const series = int(data.series);
-  if (row.serie != null && series != null && row.serie !== series) return { applied: false };
-  if (!canApplyInvoiceStatus(row.status, status)) return { applied: false };
-  await applyEnvelope(row.id, {
-    status,
-    accessKey: data.access_key,
-    protocol: data.protocol,
-    cStat: data.c_stat,
-    number: data.number,
-    serie: data.series,
-  });
-  return { applied: true };
+  if (!status || !nfeloId) {
+    await recordEvent();
+    return { applied: false };
+  }
+
+  // Sem a linha local ainda (webhook adiantado ou falha anterior): devolve 503
+  // para o NFelo reenviar depois, sem gravar o evento como já processado.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = await db.first<InvoiceRow>(`SELECT ${COLUMNS} FROM invoices WHERE nfelo_id=?`, [nfeloId]);
+    if (!row) throw new HttpError(503, "invoice_pending", "Nota ainda não registrada localmente.");
+    const ambiente = int(data.ambiente);
+    if (ambiente !== 1 && ambiente !== 2) {
+      await recordEvent();
+      return { applied: false };
+    }
+    if (ambiente !== row.ambiente) {
+      await recordEvent();
+      return { applied: false };
+    }
+    const series = int(data.series);
+    if (row.serie != null && series != null && row.serie !== series) {
+      await recordEvent();
+      return { applied: false };
+    }
+    if (!canApplyInvoiceStatus(row.status, status)) {
+      await recordEvent();
+      return { applied: false };
+    }
+    const changes = await updateInvoiceRow(
+      row.id,
+      {
+        status,
+        accessKey: data.access_key,
+        protocol: data.protocol,
+        cStat: data.c_stat,
+        number: data.number,
+        serie: data.series,
+      },
+      row.status,
+    );
+    if (changes > 0) {
+      await recordEvent();
+      return { applied: true };
+    }
+    // Outro webhook alterou o status entre a leitura e a escrita: reavalia.
+  }
+  await recordEvent();
+  return { applied: false, conflict: true };
 }

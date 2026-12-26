@@ -35,11 +35,14 @@
 	],
 	"d1_databases": [
 		{
-			// Usado por db:migrate:remote e db:package:set. O site acessa o D1 pela API HTTP.
+			// Binding usado pelo Worker em produção; db:migrate:remote e db:package:set também usam este banco. Fora do Worker, o app usa a API HTTP via CLOUDFLARE_*.
 			"binding": "DB",
 			"database_name": "haru",
 			"database_id": "5024cd55-32b1-451e-afa5-6e991b3f1e40",
 			"migrations_dir": "db/migrations"
 		}
-	]
+	],
+	"observability": {
+		"enabled": true
+	}
 }

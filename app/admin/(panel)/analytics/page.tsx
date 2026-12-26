@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import {
   countVisitSessions,
   listContactVisits,
@@ -16,6 +17,7 @@ interface CartLine {
 }
 
 export default async function AnalyticsPage() {
+  await requireAdmin();
   const [visitCount, views, carts, orders, contacts] = await Promise.all([
     countVisitSessions(),
     listVisitsByKind("product_view"),

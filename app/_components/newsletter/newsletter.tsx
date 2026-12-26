@@ -29,13 +29,10 @@ export default function Newsletter() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: value, lang }),
       });
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        already?: boolean;
-      } | null;
+      const result = (await response.json().catch(() => null)) as { ok?: boolean } | null;
       if (response.ok && result?.ok) {
         setDone(true);
-        setNote(t(result.already ? "letter.dup" : "letter.ok"));
+        setNote(t("letter.ok"));
       } else if (response.status === 400) {
         setNote(t("letter.err"));
       } else {

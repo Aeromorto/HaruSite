@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import { listOrdersPage } from "@/app/_lib/store";
 import {
   PAYMENT_LABEL,
@@ -21,6 +22,7 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdmin();
   const sp = await searchParams;
   const pick = (key: string) => (Array.isArray(sp[key]) ? sp[key][0] : sp[key]) || "";
   const q = pick("q").trim().slice(0, 120);

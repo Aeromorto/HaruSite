@@ -7,14 +7,32 @@ export default function ShippingForm({ id, current }: { id: string; current: str
   const [status, setStatus] = useState(current);
   const [note, setNote] = useState("");
 
-  async function save() {
-    setNote("");
-    const response = await fetch(`/api/admin/orders/${id}`, {
+  async function patch(override: boolean) {
+    return fetch(`/api/admin/orders/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ shippingStatus: status }),
+      body: JSON.stringify({ shippingStatus: status, override }),
     });
-    setNote(response.ok ? "Envio atualizado." : "Não foi possível salvar.");
+  }
+
+  async function save() {
+    setNote("");
+    try {
+      let response = await patch(false);
+      if (response.status === 409) {
+        const data = (await response.json().catch(() => null)) as { detail?: string } | null;
+        if (!window.confirm(data?.detail || "Confirmar alteração mesmo assim?")) return;
+        response = await patch(true);
+      }
+      if (response.ok) {
+        setNote("Envio atualizado.");
+      } else {
+        const data = (await response.json().catch(() => null)) as { detail?: string } | null;
+        setNote(data?.detail || "Não foi possível salvar.");
+      }
+    } catch {
+      setNote("Falha de conexão com o servidor.");
+    }
   }
 
   return (

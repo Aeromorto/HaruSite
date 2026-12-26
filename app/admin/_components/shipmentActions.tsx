@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Action = "buy" | "generate" | "print" | "sync" | "cancel";
+type Action = "buy" | "generate" | "print" | "sync" | "cancel" | "reset";
 
 const LABEL: Record<Action, string> = {
   buy: "Comprar etiqueta",
@@ -11,14 +11,17 @@ const LABEL: Record<Action, string> = {
   print: "Imprimir",
   sync: "Sincronizar status",
   cancel: "Cancelar etiqueta",
+  reset: "Liberar nova tentativa",
 };
 
 export default function ShipmentActions({
   reference,
   status,
+  hasId,
 }: {
   reference: string;
   status: string;
+  hasId: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<Action | null>(null);
@@ -30,6 +33,14 @@ export default function ShipmentActions({
       return;
     }
     if (action === "cancel" && !window.confirm("Cancelar esta etiqueta no Melhor Envio?")) {
+      return;
+    }
+    if (
+      action === "reset" &&
+      !window.confirm(
+        "Liberar uma nova tentativa de envio? Antes confira no painel do Melhor Envio se nenhum carrinho ou etiqueta foi criado, para evitar duplicidade.",
+      )
+    ) {
       return;
     }
     setBusy(action);
@@ -67,13 +78,20 @@ export default function ShipmentActions({
 
   const terminal = ["delivered", "canceled", "cancelled"].includes(status);
   const actions: Action[] = [];
-  if (status === "cart") actions.push("buy");
-  if (status === "released") actions.push("generate");
-  if (["generated", "posted", "paused", "suspended", "undelivered", "delivered"].includes(status)) {
-    actions.push("print");
+  if (status === "creating" || status === "unknown") {
+    // Sem ID remoto só resta liberar a linha local após conferir o Melhor Envio;
+    // com ID, a sincronização consegue reconciliar o estado real.
+    if (hasId) actions.push("sync");
+    else actions.push("reset");
+  } else {
+    if (status === "cart") actions.push("buy");
+    if (status === "released") actions.push("generate");
+    if (["generated", "posted", "paused", "suspended", "undelivered", "delivered"].includes(status)) {
+      actions.push("print");
+    }
+    actions.push("sync");
+    if (!terminal) actions.push("cancel");
   }
-  actions.push("sync");
-  if (!terminal) actions.push("cancel");
 
   return (
     <div className="flex flex-col gap-2">
@@ -85,7 +103,7 @@ export default function ShipmentActions({
             disabled={busy != null}
             onClick={() => run(action)}
             className={`btn btn-sm text-xs font-light uppercase tracking-widest ${
-              action === "buy" || action === "cancel"
+              action === "buy" || action === "cancel" || action === "reset"
                 ? "bg-olive-deep text-white hover:bg-forest"
                 : "border-black/15 bg-white/70 text-olive-deep hover:bg-cream"
             }`}

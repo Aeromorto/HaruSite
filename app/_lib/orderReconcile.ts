@@ -1,6 +1,7 @@
 import { createOrder, findOrderByReference, updateOrderPayment, type OrderRecord } from "./store";
 import { sendOrderEmail } from "./email";
-import { findCustomerByEmail } from "./customers";
+import { findCustomerByEmail, findCustomerById, type Customer } from "./customers";
+import { parseQuoteSnapshot } from "./shipping";
 
 export interface ReconcileResult {
   ok: boolean;
@@ -184,18 +185,32 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
   )
     ? metaCustomer
     : "";
-  let whatsapp = "";
+  let customer: Customer | undefined;
   try {
-    const customer = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)
-      ? await findCustomerByEmail(email)
-      : undefined;
-    if (customer) {
-      customerId = customer.id;
-      whatsapp = customer.whatsapp || "";
+    // Metadados do pagamento são a fonte autoritativa; o e-mail é só fallback.
+    if (customerId) {
+      customer = await findCustomerById(customerId);
+      if (!customer) customerId = "";
+    }
+    if (!customer && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      customer = await findCustomerByEmail(email);
+      if (customer) customerId = customer.id;
     }
   } catch {
     // Cadastro do cliente é opcional; o pedido ainda pode ser reconstruído.
   }
+  const whatsapp = customer?.whatsapp || "";
+  const snapshot = parseQuoteSnapshot(text(meta.shipping_quote, 1200));
+  const shippingService = text(meta.shipping_service, 80) || snapshot?.serviceId || "";
+  const shippingName =
+    text(meta.shipping_name, 80) ||
+    (snapshot
+      ? snapshot.company
+        ? `${snapshot.company} ${snapshot.name}`
+        : snapshot.name
+      : shippingCents > 0
+        ? "Frete"
+        : "");
   const address = {
     name,
     cep: text(receiver.zip_code, 8).replace(/\D/g, ""),
@@ -205,7 +220,7 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     district: text(receiver.neighborhood, 60),
     city: text(receiver.city_name ?? receiver.city, 60),
     uf: text(receiver.state_name ?? receiver.state, 2).toUpperCase(),
-    whatsapp: "",
+    whatsapp,
   };
   const input = {
     reference,
@@ -218,8 +233,9 @@ export async function reconcilePayment(payment: Record<string, unknown>): Promis
     subtotalCents,
     discountCents,
     shippingCents,
-    shippingService: text(meta.shipping_service, 80),
-    shippingName: shippingCents > 0 ? "Frete" : "",
+    shippingService,
+    shippingName,
+    shippingQuoteJson: snapshot ? JSON.stringify(snapshot) : undefined,
     totalCents,
     paymentStatus: status,
     statusDetail: detail,

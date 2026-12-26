@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import {
   countVisitSessions,
   getOrderStats,
@@ -15,6 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
+  await requireAdmin();
   const [stats, latest, visitCount] = await Promise.all([
     getOrderStats(),
     listOrdersPage({ pageSize: 8 }),

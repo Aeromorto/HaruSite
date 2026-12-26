@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { isAdmin } from "@/app/_lib/adminAuth";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import { siteUrl } from "@/app/_lib/site";
 import { maybePurgeExpiredData } from "@/app/_lib/maintenance";
 import { AdminNav } from "../_components/adminNav";
@@ -7,7 +6,7 @@ import { AdminNav } from "../_components/adminNav";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  if (!(await isAdmin())) redirect("/login");
+  await requireAdmin();
   await maybePurgeExpiredData();
   return (
     <div className="flex min-h-screen flex-col bg-ivory text-text">

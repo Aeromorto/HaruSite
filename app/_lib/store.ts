@@ -552,7 +552,9 @@ export async function getOrderStats(): Promise<OrderStats> {
     paidCents: paid.reduce((sum, row) => sum + row.totalCents, 0),
     monthPaidCount: Number(monthRow?.count ?? 0),
     monthPaidCents: Number(monthRow?.total_cents ?? 0),
-    pendingPayment: byPayment.find((row) => row.status === "pending")?.count ?? 0,
+    pendingPayment: byPayment
+      .filter((row) => row.status === "pending" || row.status === "in_process")
+      .reduce((sum, row) => sum + row.count, 0),
     toShip: Number(toShipRow?.count ?? 0),
   };
 }
@@ -744,6 +746,7 @@ export interface AdminShipment {
   reference: string;
   environment: string;
   status: string;
+  melhorEnvioId: string;
   tracking: string;
   priceCents: number | null;
   updatedAt: string;
@@ -753,28 +756,23 @@ export async function findShipmentRecord(
   reference: string,
   environment = "",
 ): Promise<AdminShipment | undefined> {
+  type ShipmentRecordRow = {
+    reference: string;
+    environment: string;
+    status: string;
+    melhor_envio_id: string | null;
+    tracking: string | null;
+    price_cents: number | null;
+    updated_at: string;
+  };
   const row = environment
-    ? await db.first<{
-        reference: string;
-        environment: string;
-        status: string;
-        tracking: string | null;
-        price_cents: number | null;
-        updated_at: string;
-      }>(
-        `SELECT reference,environment,status,tracking,price_cents,updated_at
+    ? await db.first<ShipmentRecordRow>(
+        `SELECT reference,environment,status,melhor_envio_id,tracking,price_cents,updated_at
          FROM shipments WHERE reference=? AND environment=?`,
         [reference, environment],
       )
-    : await db.first<{
-        reference: string;
-        environment: string;
-        status: string;
-        tracking: string | null;
-        price_cents: number | null;
-        updated_at: string;
-      }>(
-        `SELECT reference,environment,status,tracking,price_cents,updated_at
+    : await db.first<ShipmentRecordRow>(
+        `SELECT reference,environment,status,melhor_envio_id,tracking,price_cents,updated_at
          FROM shipments WHERE reference=? ORDER BY updated_at DESC LIMIT 1`,
         [reference],
       );
@@ -783,6 +781,7 @@ export async function findShipmentRecord(
     reference: row.reference,
     environment: row.environment,
     status: row.status,
+    melhorEnvioId: row.melhor_envio_id || "",
     tracking: row.tracking || "",
     priceCents: row.price_cents,
     updatedAt: row.updated_at,

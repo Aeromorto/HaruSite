@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import { findAdminCustomer, listOrdersByCustomer } from "@/app/_lib/store";
 import {
   PAYMENT_LABEL,
@@ -21,6 +22,7 @@ function parseAddress(value: string) {
 }
 
 export default async function CustomerDetail({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await params;
   const customer = await findAdminCustomer(id);
   if (!customer) notFound();

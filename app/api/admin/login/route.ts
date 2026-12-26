@@ -23,8 +23,10 @@ export async function POST(request: Request) {
     );
   }
   const ip = clientIp(request);
-  const limited = await rateLimit(`admin-login:${ip}`, 10, 15 * 60_000);
-  if (!limited.ok) return tooManyRequests("rate", limited.retryAfter);
+  const ipLimited = await rateLimit(`admin-login:${ip}`, 10, 15 * 60_000);
+  if (!ipLimited.ok) return tooManyRequests("rate", ipLimited.retryAfter);
+  const globalLimited = await rateLimit("admin-login:global", 300, 15 * 60_000);
+  if (!globalLimited.ok) return tooManyRequests("rate", globalLimited.retryAfter);
 
   const data = (await request.json().catch(() => null)) as { password?: unknown } | null;
   if (!passwordMatches(String(data?.password || ""))) {

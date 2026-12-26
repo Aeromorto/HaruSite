@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Resend } from "resend";
 import type { OrderRecord } from "./store";
 import { siteUrl } from "./site";
@@ -133,6 +133,82 @@ export function orderEmailVariables(
   return variables;
 }
 
+interface TemplateSendError {
+  name: string;
+  message: string;
+  statusCode: number | null;
+  transient: boolean;
+}
+
+interface TemplateSendResult {
+  id: string | null;
+  error: TemplateSendError | null;
+}
+
+async function sendTemplateOnce(
+  input: {
+    apiKey: string;
+    from: string;
+    templateId: string;
+    to: string;
+    subject: string;
+    variables: Record<string, string>;
+    idempotencyKey: string;
+    label: string;
+  },
+): Promise<TemplateSendResult> {
+  const { apiKey, from, templateId, to, subject, variables, idempotencyKey, label } = input;
+  try {
+    const resend = new Resend(apiKey);
+    const { data, error } = await resend.emails.send(
+      { from, to, subject, template: { id: templateId, variables } },
+      { idempotencyKey },
+    );
+    if (error) {
+      const name = String(error.name || "resend_error");
+      const message = String(error.message || "");
+      const statusCode = typeof error.statusCode === "number" ? error.statusCode : null;
+      const permanent =
+        statusCode != null
+          ? statusCode < 500 && statusCode !== 429
+          : /^(validation_error|invalid_|missing_|not_found|restricted_api_key|invalid_api_key|security_error)/.test(
+              name,
+            );
+      console.error(`Resend: falha ao enviar ${label}`, name, message);
+      return {
+        id: null,
+        error: { name, message, statusCode, transient: !permanent },
+      };
+    }
+    console.info(`Resend: ${label} enviado`, { id: data?.id, idempotencyKey });
+    return { id: data?.id ?? null, error: null };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Resend: erro ao enviar ${label}`, message);
+    return {
+      id: null,
+      error: { name: "network_error", message, statusCode: null, transient: true },
+    };
+  }
+}
+
+async function sendTemplateResult(input: {
+  apiKey: string;
+  from: string;
+  templateId: string;
+  to: string;
+  subject: string;
+  variables: Record<string, string>;
+  idempotencyKey: string;
+  label: string;
+}): Promise<TemplateSendResult> {
+  const first = await sendTemplateOnce(input);
+  if (first.id || !first.error?.transient) return first;
+  // Erro transitório (rede/5xx/429): repete uma vez com a mesma Idempotency-Key,
+  // que evita duplicar o e-mail se a primeira tentativa tiver sido aceita.
+  return sendTemplateOnce(input);
+}
+
 async function sendTemplate(input: {
   apiKey: string;
   from: string;
@@ -143,23 +219,7 @@ async function sendTemplate(input: {
   idempotencyKey: string;
   label: string;
 }): Promise<string | null> {
-  const { apiKey, from, templateId, to, subject, variables, idempotencyKey, label } = input;
-  try {
-    const resend = new Resend(apiKey);
-    const { data, error } = await resend.emails.send(
-      { from, to, subject, template: { id: templateId, variables } },
-      { idempotencyKey },
-    );
-    if (error) {
-      console.error(`Resend: falha ao enviar ${label}`, error.name, error.message);
-      return null;
-    }
-    console.info(`Resend: ${label} enviado`, { id: data?.id, idempotencyKey });
-    return data?.id ?? null;
-  } catch (error) {
-    console.error(`Resend: erro ao enviar ${label}`, error instanceof Error ? error.message : error);
-    return null;
-  }
+  return (await sendTemplateResult(input)).id;
 }
 
 /**
@@ -169,7 +229,7 @@ async function sendTemplate(input: {
 export async function sendOrderEmail(
   kind: OrderEmailKind,
   order: OrderRecord,
-  options: { tracking?: string | null } = {},
+  options: { tracking?: string | null; resend?: boolean } = {},
 ): Promise<string | null> {
   const to = String(order.email || "")
     .trim()
@@ -192,7 +252,9 @@ export async function sendOrderEmail(
     to,
     subject: config.subject(order.reference),
     variables: orderEmailVariables(kind, order, options.tracking),
-    idempotencyKey: `haru-pedido-${order.reference}-${config.idempotency}`,
+    idempotencyKey: `haru-pedido-${order.reference}-${config.idempotency}${
+      options.resend ? `-${randomUUID()}` : ""
+    }`,
     label: `pedido ${kind}`,
   });
 }
@@ -267,16 +329,25 @@ export async function sendAccessLink(input: {
     VALIDADE: "30 minutos",
     LOJA_URL: siteUrl(),
   };
-  const sent = await sendTemplate({
+  const first = await sendTemplateResult({
     ...base,
     variables: { ...variables, CODIGO: esc(input.code) },
     idempotencyKey: `haru-acesso-${tokenDigest(input.token)}`,
   });
-  if (sent) return sent;
-  // Se o template ainda não declara CODIGO e o Resend recusar, manda sem ele.
-  return sendTemplate({
+  if (first.id) return first.id;
+  // Só tenta sem CODIGO quando o Resend recusou o template por variável
+  // desconhecida. Falha transitória não deve disparar um segundo e-mail.
+  const templateVariableError =
+    first.error &&
+    !first.error.transient &&
+    /CODIGO|vari[aá]vel|variable|template/i.test(
+      `${first.error.name} ${first.error.message}`,
+    );
+  if (!templateVariableError) return null;
+  const fallback = await sendTemplateResult({
     ...base,
     variables,
     idempotencyKey: `haru-acesso-${tokenDigest(input.token)}-sem-codigo`,
   });
+  return fallback.id;
 }

@@ -12,9 +12,11 @@ import {
   paymentBody,
   quoteOrder,
   referenceForKey,
+  type Address,
 } from "@/app/_lib/pay";
 import { errorBody, HttpError } from "@/app/_lib/http";
 import { isPaidStatus } from "@/app/_lib/orderReconcile";
+import { analyticsSessionId } from "@/app/_lib/analyticsSession";
 import { currentCustomerSession } from "@/app/_lib/customerSession";
 import {
   createOrder,
@@ -65,6 +67,25 @@ function sameLines(
   });
 }
 
+function sameAddress(
+  storedJson: string,
+  address: Address,
+  storedName: string,
+  storedWhatsapp: string,
+) {
+  try {
+    const stored = JSON.parse(storedJson) as Record<string, unknown>;
+    const fields = ["cep", "street", "number", "complement", "district", "city", "uf"] as const;
+    return (
+      fields.every((field) => String(stored[field] ?? "") === String(address[field] ?? "")) &&
+      storedName === address.name &&
+      storedWhatsapp === address.whatsapp
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
   if (!originOk(request)) {
     return NextResponse.json({ ok: false, error: "origin" }, { status: 403 });
@@ -96,6 +117,16 @@ export async function POST(request: Request) {
     // Sem serviço de envio escolhido o pedido não sai: antes a loja cobrava só os produtos.
     if (!serviceId) throw new PayError("shipping");
 
+    const rawAddress =
+      data.address && typeof data.address === "object"
+        ? (data.address as Record<string, unknown>)
+        : {};
+    const address = cleanAddress({
+      ...rawAddress,
+      whatsapp: data.whatsapp || rawAddress.whatsapp,
+    });
+    if (!addressReady(address)) throw new PayError("address");
+
     // A mesma chave de idempotência devolve o mesmo pedido, mesmo se a resposta
     // anterior se perdeu no caminho. Confere o conteúdo antes de confiar no replay.
     const existing = await findOrderByReference(reference);
@@ -115,7 +146,8 @@ export async function POST(request: Request) {
         existing.discountCents !== Math.round(base.discount * 100) ||
         existing.totalCents !== base.total_cents ||
         existing.coupon !== (base.coupon?.code || "") ||
-        !sameLines(storedLines(existing.itemsJson), base.lines)
+        !sameLines(storedLines(existing.itemsJson), base.lines) ||
+        !sameAddress(existing.addressJson, address, existing.name, existing.whatsapp)
       ) {
         throw new PayError("idempotency", 409);
       }
@@ -130,16 +162,6 @@ export async function POST(request: Request) {
         });
       }
     }
-
-    const rawAddress =
-      data.address && typeof data.address === "object"
-        ? (data.address as Record<string, unknown>)
-        : {};
-    const address = cleanAddress({
-      ...rawAddress,
-      whatsapp: data.whatsapp || rawAddress.whatsapp,
-    });
-    if (!addressReady(address)) throw new PayError("address");
 
     // O frete é recotado aqui. O preço e o serviço vêm do CEP confirmado no
     // endereço, nunca de um valor de frete enviado pelo navegador.
@@ -158,11 +180,14 @@ export async function POST(request: Request) {
       data.formData && typeof data.formData === "object"
         ? (data.formData as Record<string, unknown>)
         : {};
-    const sessionKey = String(data.sessionId || "").slice(0, 80);
+    const sessionKey = analyticsSessionId(request);
+    const shippingName = rate.company ? `${rate.company} ${rate.name}` : rate.name;
     const body = paymentBody(form, order, customer.email, address, reference, notice, {
       customer_id: customer.id,
       session_id: sessionKey,
       shipping_service: rate.serviceId,
+      shipping_name: shippingName,
+      shipping_quote: JSON.stringify(snapshot),
       address_complement: address.complement,
     });
     const payment = await mpRequest("POST", MP_PAYMENTS, state.token, body, key);
@@ -211,7 +236,7 @@ export async function POST(request: Request) {
           discountCents: Math.round(order.discount * 100),
           shippingCents: order.shipping_cents,
           shippingService: rate.serviceId,
-          shippingName: rate.company ? `${rate.company} ${rate.name}` : rate.name,
+          shippingName,
           shippingQuoteJson: JSON.stringify(snapshot),
           totalCents: order.total_cents,
           paymentStatus,

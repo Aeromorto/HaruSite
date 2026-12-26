@@ -134,10 +134,13 @@ export async function authorizeUrl(): Promise<string> {
   required(credentialName("CLIENT_SECRET"));
   const redirectUri = required("MELHOR_ENVIO_REDIRECT_URI");
   const state = randomBytes(32).toString("hex");
-  await db.run("DELETE FROM oauth_states WHERE expires_at<?", [Date.now()]);
-  await db.run("INSERT INTO oauth_states(state_hash,expires_at) VALUES(?,?)", [
-    sha(`${current}:${state}`),
-    Date.now() + 600000,
+  const now = Date.now();
+  await db.batch([
+    { sql: "DELETE FROM oauth_states WHERE expires_at<?", params: [now] },
+    {
+      sql: "INSERT INTO oauth_states(state_hash,expires_at) VALUES(?,?)",
+      params: [sha(`${current}:${state}`), now + 600000],
+    },
   ]);
   const query = new URLSearchParams({
     client_id: clientId,
@@ -166,8 +169,10 @@ export async function finishAuthorization(code: string, state: string): Promise<
 /** Remove os tokens do ambiente atual para permitir nova autorização. */
 export async function disconnect(): Promise<void> {
   const current = environment();
-  await db.run("DELETE FROM oauth_tokens WHERE environment=?", [current]);
-  await db.run("DELETE FROM oauth_states");
+  await db.batch([
+    { sql: "DELETE FROM oauth_tokens WHERE environment=?", params: [current] },
+    { sql: "DELETE FROM oauth_states" },
+  ]);
 }
 
 function describeError(data: unknown): string | undefined {

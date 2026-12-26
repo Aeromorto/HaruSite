@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
 
@@ -10,7 +10,17 @@ function secret() {
 }
 
 function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+  const key = secret();
+  if (!key) return "";
+  const password = process.env.ADMIN_PASSWORD || "";
+  // Inclui senha e segredo na chave: rotacionar qualquer um dos dois invalida
+  // as sessões administrativas já emitidas.
+  return createHmac("sha256", key)
+    .update("haru-admin-session-v1\0")
+    .update(password)
+    .update("\0")
+    .update(token)
+    .digest("hex");
 }
 
 export function adminConfigured() {
@@ -28,22 +38,27 @@ export function passwordMatches(input: string) {
 export async function createAdminSession(): Promise<{ token: string; expiresAt: string }> {
   const token = randomBytes(32).toString("base64url");
   const now = new Date();
+  const nowIso = now.toISOString();
   const expiresAt = new Date(now.getTime() + ADMIN_SESSION_HOURS * 3600_000).toISOString();
-  await db.run("DELETE FROM admin_sessions WHERE expires_at<=?", [now.toISOString()]);
-  await db.run(
-    "INSERT INTO admin_sessions(id,token_hash,expires_at,created_at) VALUES(?,?,?,?)",
-    [randomUUID(), hashToken(token), expiresAt, now.toISOString()],
-  );
+  await db.batch([
+    { sql: "DELETE FROM admin_sessions WHERE expires_at<=?", params: [nowIso] },
+    {
+      sql: "INSERT INTO admin_sessions(id,token_hash,expires_at,created_at) VALUES(?,?,?,?)",
+      params: [randomUUID(), hashToken(token), expiresAt, nowIso],
+    },
+  ]);
   return { token, expiresAt };
 }
 
 export async function revokeAdminSession(token: string | undefined): Promise<void> {
   if (!token) return;
-  await db.run("DELETE FROM admin_sessions WHERE token_hash=?", [hashToken(token)]);
+  const tokenHash = hashToken(token);
+  if (!tokenHash) return;
+  await db.run("DELETE FROM admin_sessions WHERE token_hash=?", [tokenHash]);
 }
 
 export async function tokenValid(token: string | undefined) {
-  if (!token || !secret()) return false;
+  if (!token || !adminConfigured()) return false;
   const row = await db.first<{ id: string }>(
     "SELECT id FROM admin_sessions WHERE token_hash=? AND expires_at>?",
     [hashToken(token), new Date().toISOString()],

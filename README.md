@@ -8,8 +8,10 @@ venda: escova de bambu (R$ 42), Par (R$ 75) e Casa (R$ 145). O suporte de
 pedra saiu de venda; `/products/suporte` volta para a coleção.
 
 O site não é um export estático: o painel, os pedidos, o frete e o Mercado Pago
-precisam de um processo Node. O banco é o **Cloudflare D1**, acessado pela API
-HTTP do Cloudflare. Em desenvolvimento, o mesmo SQL roda em SQLite local.
+precisam de um processo Node. O banco é o **Cloudflare D1**: no Worker de
+produção usa o binding `DB` (uma chamada ao D1 por lote/transação); fora dele,
+usa a API HTTP do Cloudflare. Em desenvolvimento, o mesmo SQL roda em SQLite
+local.
 
 ## Requisitos
 
@@ -26,7 +28,9 @@ npm run dev
 ```
 
 Abra `http://localhost:3000`. Sem as variáveis `CLOUDFLARE_*`, o app usa
-`.data/haru.db`; para usar o D1, preencha as três variáveis no `.env`.
+`.data/haru.db`; para usar o D1 fora do Worker, preencha as três variáveis no
+`.env`. No Worker publicado, o binding `DB` do `wrangler.jsonc` é usado
+automaticamente.
 
 ## Banco
 
@@ -54,7 +58,8 @@ npm run db:migrate:remote
 npm run db:package:set -- escova 120 5 4 25 --remote
 ```
 
-Variáveis do D1:
+Variáveis do D1 (usadas fora do Worker ou se o binding não existir; o Worker
+de produção prefere o binding `DB`):
 
 | Variável | Para quê |
 | --- | --- |
@@ -71,9 +76,25 @@ Local: `http://admin.localhost:3000` (acessar `localhost:3000/admin` redireciona
 O domínio público redireciona `/admin` e `/admin/*` para o subdomínio
 administrativo; no subdomínio, as URLs ficam sem o prefixo (`/`, `/orders`,
 `/login`). O `proxy.ts` reescreve essas rotas para `app/admin/` internamente.
+Em produção, o alias `www` de `SITE_URL` redireciona 308 para o domínio
+canônico.
 
 A senha é `ADMIN_PASSWORD` no `.env`. Sem `ADMIN_PASSWORD` e
 `ADMIN_SESSION_SECRET`, o login responde 503.
+
+Requisições mutáveis exigem a mesma origem (ou `ALLOWED_ORIGINS`, lista separada
+por vírgula, além do apex/`www` de `SITE_URL` e de `ADMIN_URL`). O limite de
+taxa só confia em `cf-connecting-ip` dentro do Worker da Cloudflare (ou com
+`TRUST_CF_CONNECTING_IP=1` atrás de uma borda Cloudflare que sobrescreva o
+cabeçalho); fora da Cloudflare, defina `TRUST_PROXY=1` apenas se um proxy
+confiável sobrescrever `x-real-ip`/`x-forwarded-for`. Em falha do banco, o
+limitador aplica uma janela local por isolate em vez de liberar tudo.
+
+As páginas administrativas verificam a sessão individualmente, além do layout.
+Rotacionar `ADMIN_PASSWORD` ou `ADMIN_SESSION_SECRET` revoga as sessões admin
+existentes. O cookie de analítica é emitido e assinado pelo servidor; eventos
+de carrinho/produto são validados contra o catálogo, e contato só é gravado a
+partir de cliente autenticado.
 
 O painel mostra:
 
@@ -143,7 +164,7 @@ Webhook: `https://harunaturais.com.br/api/nfelo/webhook` (eventos
 
 - NCM, CFOP e tributos vêm do cadastro do produto no NFelo, não do código.
 - O CPF/CNPJ vem do pagamento no Mercado Pago ou é digitado no admin.
-- Em produção, só sai nota de pedido em produção com pagamento aprovado.
+- Em produção, só sai nota de pedido em produção com pagamento aprovado ou autorizado.
 - O cupom entra rateado no preço unitário. A API do NFelo não tem campo de
   frete: a nota sai só com os produtos.
 - Nota rejeitada é reprocessada com a mesma série e número. DANFE e XML ficam
@@ -218,8 +239,10 @@ No preview, os segredos vêm do `.dev.vars` (veja `.env.example`).
 
 O fluxo em `.github/workflows/nextjs.yml` publica em `main` usando os secrets
 `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Segredos de runtime
-(`ADMIN_PASSWORD`, `MP_ACCESS_TOKEN`, credenciais do D1 etc.) ficam no Worker
-(`wrangler secret put` ou painel da Cloudflare), não no repositório.
+(`ADMIN_PASSWORD`, `MP_ACCESS_TOKEN`, chaves do Resend etc.) ficam no Worker
+(`wrangler secret put` ou painel da Cloudflare), não no repositório. O D1 do
+Worker usa o binding `DB`; as variáveis `CLOUDFLARE_*` de API só são
+necessárias fora do Worker.
 
 ## O que ainda falta
 

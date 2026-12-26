@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCart, type CartLine } from "../cart/cartContext";
 import type { AccountProfile } from "@/app/_lib/accountTypes";
 import { useI18n, money } from "@/app/_lib/i18n";
-import { sessionId, track } from "@/app/_lib/trackClient";
+import { track } from "@/app/_lib/trackClient";
 import { quoteFrete, type FreteRate } from "@/app/_lib/frete";
 
 const INPUT_CLASS =
@@ -97,14 +97,25 @@ function loadSdk() {
   });
 }
 
-async function post(path: string, body: unknown): Promise<Record<string, unknown>> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-  return { ...data, _status: response.status };
+async function post(
+  path: string,
+  body: unknown,
+  timeoutMs = 30_000,
+): Promise<Record<string, unknown>> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+    return { ...data, _status: response.status };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const PAID_STATUSES = new Set(["approved", "authorized"]);
@@ -454,8 +465,6 @@ export default function CheckoutPanel({
     setStep("pay");
     track({
       kind: "checkout",
-      email: email.trim().toLowerCase(),
-      whatsapp: whatsapp.replace(/\D/g, ""),
       cart: items.map((line) => ({ id: line.id, slug: line.slug, qty: line.qty })),
     });
   }
@@ -606,20 +615,23 @@ export default function CheckoutPanel({
             }
             let payment: Record<string, unknown>;
             try {
-              payment = await post("/api/pay/process", {
-                items: payloadItems,
-                coupon: applied,
-                whatsapp: digits,
-                address: orderAddress,
-                shipping: {
-                  cep: address.cep.replace(/\D/g, ""),
-                  uf: address.uf.trim().toUpperCase(),
-                  serviceId: shippingId,
+              payment = await post(
+                "/api/pay/process",
+                {
+                  items: payloadItems,
+                  coupon: applied,
+                  whatsapp: digits,
+                  address: orderAddress,
+                  shipping: {
+                    cep: address.cep.replace(/\D/g, ""),
+                    uf: address.uf.trim().toUpperCase(),
+                    serviceId: shippingId,
+                  },
+                  formData,
+                  idempotencyKey: payKey.current,
                 },
-                formData,
-                sessionId: sessionId(),
-                idempotencyKey: payKey.current,
-              });
+                60_000,
+              );
             } catch {
               fail(t("check.payOff"));
               throw new Error("network");

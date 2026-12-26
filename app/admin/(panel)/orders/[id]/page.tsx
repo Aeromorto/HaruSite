@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireAdmin } from "@/app/_lib/requireAdmin";
 import { findOrderById, findShipmentRecord } from "@/app/_lib/store";
 import { environment as shipmentEnvironment } from "@/app/_lib/melhor-envio";
 import ShippingForm from "../../../_components/shippingForm";
@@ -53,6 +54,7 @@ function parseJson<T>(value: string, fallback: T): T {
 }
 
 export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await params;
   const order = await findOrderById(id);
   if (!order) notFound();
@@ -186,7 +188,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
               Atualizado em {new Date(shipment.updatedAt).toLocaleString("pt-BR")} · {shipment.environment}
             </p>
             <div className="mt-2">
-              <ShipmentActions reference={shipment.reference} status={shipment.status} />
+              <ShipmentActions
+                reference={shipment.reference}
+                status={shipment.status}
+                hasId={Boolean(shipment.melhorEnvioId)}
+              />
             </div>
           </div>
         ) : (
