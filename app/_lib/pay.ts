@@ -372,7 +372,6 @@ export function paymentBody(
           zip_code: address.cep,
           street_name: address.street,
           street_number: address.number,
-          neighborhood: address.district,
           city_name: address.city,
           state_name: address.uf,
         },
