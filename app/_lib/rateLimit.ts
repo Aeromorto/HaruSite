@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { NextResponse } from "next/server";
 import { db } from "./db";
+import { ipBucket } from "./ipBucket";
 
 function cleanIp(value: string | null) {
   return (value || "").trim().slice(0, 64);
@@ -15,6 +16,7 @@ function onCloudflareWorker() {
   }
 }
 
+/** IP do cliente para chaves de limite; IPv6 vem agrupado por /64. */
 export function clientIp(request: Request): string {
   // A Cloudflare sobrescreve CF-Connecting-IP na borda; fora do Worker o
   // cabeçalho pode ser forjado pelo cliente. Só confie nele quando estamos
@@ -24,7 +26,7 @@ export function clientIp(request: Request): string {
     /^(1|true|yes|on)$/i.test((process.env.TRUST_CF_CONNECTING_IP || "").trim());
   if (trustCf) {
     const cf = cleanIp(request.headers.get("cf-connecting-ip"));
-    if (cf) return cf;
+    if (cf) return ipBucket(cf);
   }
 
   // X-Forwarded-For/X-Real-IP só são confiáveis atrás de um proxy conhecido.
@@ -33,9 +35,9 @@ export function clientIp(request: Request): string {
   const trustProxy = /^(1|true|yes|on)$/i.test((process.env.TRUST_PROXY || "").trim());
   if (trustProxy || process.env.NODE_ENV !== "production") {
     const real = cleanIp(request.headers.get("x-real-ip"));
-    if (real) return real;
+    if (real) return ipBucket(real);
     const forwarded = cleanIp((request.headers.get("x-forwarded-for") || "").split(",")[0]);
-    if (forwarded) return forwarded;
+    if (forwarded) return ipBucket(forwarded);
   }
   return "unknown";
 }

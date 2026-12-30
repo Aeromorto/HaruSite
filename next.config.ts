@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
   // The public site used to be a static export for GitHub Pages. The admin
   // panel, order database and Mercado Pago routes need a Node server, so the
   // default build is a server (`npm run dev` / `npm run start`).
+  poweredByHeader: false,
   images: {
     unoptimized: true
   },
